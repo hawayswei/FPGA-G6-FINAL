@@ -5,6 +5,7 @@
 //            'A' / 'E' / 'S'      -> mode adult / elderly / sport
 //            'H' + three digits   -> height in cm, e.g. H165
 //                                    (accepted only inside HEIGHT_MIN..HEIGHT_MAX)
+//            '?'                  -> query_o pulses (bt_cfg_report answers)
 //          Upper and lower case both work. CR, LF and unknown characters are
 //          ignored. cfg_update_o pulses for one cycle when a setting was
 //          accepted.
@@ -25,7 +26,8 @@ module bt_cmd_parser #(
     input  wire       rx_valid_i,
     output reg  [1:0] mode_o       = 2'd0,          // 0 adult, 1 elderly, 2 sport
     output reg  [7:0] height_o     = HEIGHT_DEFAULT,
-    output reg        cfg_update_o = 1'b0
+    output reg        cfg_update_o = 1'b0,
+    output reg        query_o      = 1'b0           // one-cycle pulse on '?'
 );
 
     // command letters (upper case; lower case is folded to upper case)
@@ -33,6 +35,7 @@ module bt_cmd_parser #(
     localparam [7:0] CH_ELDERLY = "E";
     localparam [7:0] CH_SPORT   = "S";
     localparam [7:0] CH_HEIGHT  = "H";
+    localparam [7:0] CH_QUERY   = "?";
 
     reg [1:0] digits_left_r = 2'd0;      // > 0 while collecting height digits
     reg [9:0] value_r       = 10'd0;
@@ -47,10 +50,12 @@ module bt_cmd_parser #(
             mode_o        <= 2'd0;
             height_o      <= HEIGHT_DEFAULT;
             cfg_update_o  <= 1'b0;
+            query_o       <= 1'b0;
             digits_left_r <= 2'd0;
             value_r       <= 10'd0;
         end else begin
             cfg_update_o <= 1'b0;
+            query_o      <= 1'b0;
             if (rx_valid_i) begin
                 if (digits_left_r != 2'd0 && is_digit) begin
                     value_r       <= next_val;
@@ -66,6 +71,7 @@ module bt_cmd_parser #(
                         CH_ELDERLY: begin mode_o <= 2'd1; cfg_update_o <= 1'b1; end
                         CH_SPORT:   begin mode_o <= 2'd2; cfg_update_o <= 1'b1; end
                         CH_HEIGHT:  begin digits_left_r <= 2'd3; value_r <= 10'd0; end
+                        CH_QUERY:   query_o <= 1'b1;
                         default: ;                    // CR, LF, unknown: ignore
                     endcase
                 end

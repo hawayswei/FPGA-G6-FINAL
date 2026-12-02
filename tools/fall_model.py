@@ -1,4 +1,4 @@
-"""Bit-exact Python copy of rtl/fall/fall_detect.v and rtl/fall/fall_param_lut.v.
+"""Bit-exact Python copy of rtl/fall/fall_detect.v and rtl/fall/fall_thresh_lut.v.
 
 Used by:
   * gen_fall_vectors.py  - makes the test vectors for sim/fall/tb_fall_detect.v
@@ -7,10 +7,10 @@ Used by:
 If you change the Verilog, change this file the same way (and the other way
 round), then re-run gen_fall_vectors.py and the testbench.
 
-Units: 1 g is about 250 LSB (ADXL362 at +-8 g). Sample rate 100 Hz.
+Units: 1 g = 256 LSB (GY-521 through acl_gy521). Sample rate 100 Hz.
 """
 
-G_LSB = 250          # LSB per g
+G_LSB = 256          # LSB per g
 SAMPLE_HZ = 100
 
 IDLE, ARMED, SETTLE, STILL, EVAL = range(5)
@@ -20,28 +20,46 @@ MODE_ADULT, MODE_ELDERLY, MODE_SPORT = 0, 1, 2
 MODE_NAMES = {MODE_ADULT: "adult", MODE_ELDERLY: "elderly", MODE_SPORT: "sport"}
 
 
+def cg_to_sq(cg):
+    """Threshold in 0.01 g -> squared LSB value, integer only (half rounds up).
+    Floats are avoided on purpose: 2.65 * 256 is 678.3999..., and boundary
+    values such as x.5 would round the wrong way."""
+    lsb = (cg * G_LSB + 50) // 100
+    return lsb * lsb
+
+
 def g_to_sq(g):
     """Threshold in g -> squared LSB value used by the hardware."""
-    return int(round(g * G_LSB)) ** 2
+    return cg_to_sq(int(round(g * 100)))
+
+
+# Same table as rtl/fall/fall_thresh_lut.v (docs/fall/ArmGuardian_Fall_Detection_LUT.xlsx).
+# Height bands: <150, 150-159, 160-169, 170-179, >=180 cm.
+LFT_CG = {MODE_ELDERLY: 70, MODE_ADULT: 60, MODE_SPORT: 50}
+UFT_CG = {  # per band: (elderly, adult, sport), 0.01 g
+    0: (220, 265, 320), 1: (230, 275, 335), 2: (240, 290, 350),
+    3: (250, 300, 365), 4: (260, 315, 380)}
+FF_MIN = {  # per band: (elderly, adult, sport), samples
+    0: (5, 7, 9), 1: (6, 8, 10), 2: (6, 8, 10), 3: (7, 9, 11), 4: (8, 10, 12)}
+WINDOW = {0: 45, 1: 48, 2: 50, 3: 53, 4: 56}   # samples, per band
+_COL = {MODE_ELDERLY: 0, MODE_ADULT: 1, MODE_SPORT: 2}
+
+
+def height_band(height_cm):
+    for band, top in enumerate((150, 160, 170, 180)):
+        if height_cm < top:
+            return band
+    return 4
 
 
 def param_lut(mode, height_cm):
-    """Same table as rtl/fall/fall_param_lut.v. Returns (lft_sq, uft_sq, window)."""
-    if mode == MODE_ELDERLY:
-        lft_sq, uft_sq = 150 * 150, 500 * 500      # 0.6 g, 2.0 g
-    elif mode == MODE_SPORT:
-        lft_sq, uft_sq = 100 * 100, 750 * 750      # 0.4 g, 3.0 g
-    else:
-        lft_sq, uft_sq = 125 * 125, 625 * 625      # 0.5 g, 2.5 g
-    if height_cm < 150:
-        window = 60
-    elif height_cm < 165:
-        window = 65
-    elif height_cm < 180:
-        window = 70
-    else:
-        window = 75
-    return lft_sq, uft_sq, window
+    """Same table as rtl/fall/fall_thresh_lut.v.
+    Returns (lft_sq, uft_sq, ff_min, window). Mode 3 behaves as adult."""
+    if mode not in _COL:
+        mode = MODE_ADULT
+    band, col = height_band(height_cm), _COL[mode]
+    return (cg_to_sq(LFT_CG[mode]), cg_to_sq(UFT_CG[band][col]),
+            FF_MIN[band][col], WINDOW[band])
 
 
 def mag_sq(x, y, z):
@@ -53,10 +71,10 @@ class FallDetector:
     """One call to step() per sample. Returns True on the sample where the
     hardware would pulse fall_o."""
 
-    def __init__(self, lft_sq=125 * 125, uft_sq=625 * 625, window=70, posture_en=False,
-                 ff_min_samples=5, settle_samples=100, still_samples=200,
-                 still_max_bad=30, still_lo_sq=40000, still_hi_sq=90000,
-                 posture_dot_max=44000, ref_period=100, avg_shift=5):
+    def __init__(self, lft_sq=154 * 154, uft_sq=768 * 768, window=53, posture_en=False,
+                 ff_min_samples=9, settle_samples=100, still_samples=200,
+                 still_max_bad=30, still_lo_sq=42025, still_hi_sq=94249,
+                 posture_dot_max=46341, ref_period=100, avg_shift=5):
         self.lft_sq, self.uft_sq, self.window = lft_sq, uft_sq, window
         self.posture_en = posture_en
         self.ff_min_samples = ff_min_samples

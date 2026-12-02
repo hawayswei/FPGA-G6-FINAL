@@ -55,3 +55,6 @@ ip/*/*
 # ---- Experiment data: generated reports and fake demo data -----------------
 _report/
 data/demo_trials/
+
+# Vivado usage reports written to the working folder by batch builds
+usage_statistics_webtalk.*

@@ -4,7 +4,7 @@
 // Purpose: Threshold-based fall detection from 3-axis acceleration only.
 //          Works on the squared magnitude m = x^2 + y^2 + z^2 (no square root).
 //          Phases, advanced once per sample:
-//            IDLE   : m < lft_sq_i for FF_MIN_SAMPLES samples in a row
+//            IDLE   : m < lft_sq_i for ff_min_i samples in a row
 //                     (free fall) -> ARMED
 //            ARMED  : m > uft_sq_i within window_i samples (impact) -> SETTLE
 //                     window expires without impact -> IDLE
@@ -15,7 +15,7 @@
 //                     posture_en_i = 1) the gravity direction changed:
 //                     dot(reference before the fall, average now) < POSTURE_DOT_MAX
 //          fall_o is a one-cycle pulse.
-// Units  : 1 g is about 250 LSB (ADXL362 at +-8 g), so 1 g^2 = 62500.
+// Units  : 1 g = 256 LSB (GY-521 through acl_gy521), so 1 g^2 = 65536.
 //          Sample rate 100 Hz, so 100 samples = 1 s.
 // Model  : tools/fall_model.py is a bit-exact Python copy of this file.
 //          Change both together, then run tools/gen_fall_vectors.py and
@@ -26,13 +26,12 @@
 `timescale 1ns / 1ps
 
 module fall_detect #(
-    parameter               FF_MIN_SAMPLES  = 5,          // 50 ms of free fall arms the detector
     parameter               SETTLE_SAMPLES  = 100,        // 1 s
     parameter               STILL_SAMPLES   = 200,        // 2 s
     parameter               STILL_MAX_BAD   = 30,         // tolerated moving samples in STILL
-    parameter [23:0]        STILL_LO_SQ     = 24'd40000,  // (0.8 g)^2
-    parameter [23:0]        STILL_HI_SQ     = 24'd90000,  // (1.2 g)^2
-    parameter signed [31:0] POSTURE_DOT_MAX = 32'sd44000, // cos(45 deg) * (1 g)^2
+    parameter [23:0]        STILL_LO_SQ     = 24'd42025,  // (0.8 g)^2 = 205^2
+    parameter [23:0]        STILL_HI_SQ     = 24'd94249,  // (1.2 g)^2 = 307^2
+    parameter signed [31:0] POSTURE_DOT_MAX = 32'sd46341, // cos(45 deg) * (1 g)^2
     parameter               REF_PERIOD      = 100,        // samples between gravity snapshots
     parameter               AVG_SHIFT       = 5           // gravity low-pass: 2^5 samples
 ) (
@@ -45,6 +44,7 @@ module fall_detect #(
     input  wire [23:0]        lft_sq_i,         // lower (free-fall) threshold, squared
     input  wire [23:0]        uft_sq_i,         // upper (impact) threshold, squared
     input  wire [7:0]         window_i,         // samples allowed between free fall and impact
+    input  wire [7:0]         ff_min_i,         // free-fall samples in a row that arm the detector
     input  wire               posture_en_i,     // 1 = also require a posture change
     output reg                fall_o      = 1'b0,
     output reg  [2:0]         state_o     = 3'd0,
@@ -156,7 +156,7 @@ module fall_detect #(
                         end
 
                         if (low_m) begin
-                            if (ff_cnt_r + 8'd1 >= FF_MIN_SAMPLES) begin
+                            if (ff_cnt_r + 8'd1 >= ff_min_i) begin
                                 state_o   <= ST_ARMED;
                                 win_cnt_r <= window_i;
                                 ff_cnt_r  <= 8'd0;
