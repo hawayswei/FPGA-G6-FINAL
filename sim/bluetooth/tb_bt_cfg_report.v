@@ -21,7 +21,7 @@ module tb_bt_cfg_report;
     reg        rst_n_i = 1'b0;
     reg        query_i = 1'b0;
     reg        line_busy_i = 1'b0;
-    reg  [1:0] mode_i   = 2'd0;
+    reg  [1:0] mode_i   = 2'd1;          // 0 adult, 1 elderly, 2 sport
     reg  [7:0] height_i = 8'd170;
     reg  [8:0] lft_cg_i = 9'd70;
     reg  [8:0] uft_cg_i = 9'd250;
@@ -127,7 +127,7 @@ module tb_bt_cfg_report;
         expect_line(0, "CFG E H170 L0.70 U2.50 F007 W053");
 
         // 2. query while the other transmitter is busy
-        mode_i = 2'd1; height_i = 8'd158; lft_cg_i = 9'd60; uft_cg_i = 9'd275;
+        mode_i = 2'd0; height_i = 8'd158; lft_cg_i = 9'd60; uft_cg_i = 9'd275;
         ff_min_i = 8'd8; window_i = 8'd48;
         line_busy_i = 1'b1;
         pulse_query;
@@ -145,7 +145,7 @@ module tb_bt_cfg_report;
         ff_min_i = 8'd12; window_i = 8'd56;
         pulse_query;
         repeat (40 * CPB) @(posedge clk_i);             // in the middle of the line
-        mode_i = 2'd0; height_i = 8'd145; lft_cg_i = 9'd70; uft_cg_i = 9'd220;
+        mode_i = 2'd1; height_i = 8'd145; lft_cg_i = 9'd70; uft_cg_i = 9'd220;
         ff_min_i = 8'd5; window_i = 8'd45;
         pulse_query;                                     // remembered
         wait_idle;

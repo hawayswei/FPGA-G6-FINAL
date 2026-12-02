@@ -10,7 +10,7 @@ import math
 import os
 import random
 
-G = 250
+G = 256          # LSB per g, as tools/fall_model.py G_LSB
 rng = random.Random(7)
 
 

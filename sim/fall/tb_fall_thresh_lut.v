@@ -4,9 +4,9 @@
 // Checks    : for every mode 0..3 and every height 0..255 cm, all outputs
 //             match the spreadsheet docs/fall/ArmGuardian_Fall_Detection_LUT.xlsx
 //             (values typed in again here in 0.01 g and samples), and every
-//             squared threshold equals round(g * 250)^2 computed from the
+//             squared threshold equals round(g * 256)^2 computed from the
 //             0.01 g value (1 g = 256 LSB). Also checks the reset values
-//             (adult, 170 cm).
+//             (adult, 170 cm). Mode encoding: 0 adult, 1 elderly, 2 sport.
 // Run time  : about 8.3 us of simulated time ("run 10us"; never "run all" in
 //             the Vivado MCP/Tcl console).
 // Expected  : prints "TB PASS".
@@ -41,7 +41,7 @@ module tb_fall_thresh_lut;
     always #4 clk_i = ~clk_i;   // 125 MHz
 
     integer errors = 0, checks = 0;
-    integer m, h, b, mm;
+    integer m, h, b, mm, col;
     integer exp_lft_cg, exp_uft_cg, exp_ff, exp_win, exp_lft_sq, exp_uft_sq;
 
     // spreadsheet, typed in again. Rows: band 0..4, columns: elderly, adult, sport
@@ -111,10 +111,11 @@ module tb_fall_thresh_lut;
                 @(posedge clk_i); #1;           // outputs registered: 1 cycle
 
                 b  = (h < 150) ? 0 : (h < 160) ? 1 : (h < 170) ? 2 : (h < 180) ? 3 : 4;
-                mm = (m == 3) ? 1 : m;          // 2'b11 behaves as adult
-                exp_lft_cg = (mm == 0) ? 70 : (mm == 1) ? 60 : 50;
-                exp_uft_cg = uft_cg_tab(b, mm);
-                exp_ff     = ff_tab(b, mm);
+                mm  = (m == 3) ? 0 : m;         // 2'b11 behaves as adult
+                col = (mm == 0) ? 1 : (mm == 1) ? 0 : 2;   // mode -> spreadsheet column
+                exp_lft_cg = (col == 0) ? 70 : (col == 1) ? 60 : 50;
+                exp_uft_cg = uft_cg_tab(b, col);
+                exp_ff     = ff_tab(b, col);
                 exp_win    = (b == 0) ? 45 : (b == 1) ? 48 : (b == 2) ? 50 : (b == 3) ? 53 : 56;
                 exp_lft_sq = cg_to_sq(exp_lft_cg);
                 exp_uft_sq = cg_to_sq(exp_uft_cg);

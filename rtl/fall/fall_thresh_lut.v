@@ -1,17 +1,18 @@
 // ============================================================================
 // Module : fall_thresh_lut
-// Owner  : member-b (proposed replacement for fall_param_lut; the integrator
-//          decides whether and when to switch guardian_top over)
+// Owner  : member-b (table), integrator (wiring). Replaces fall_param_lut
+//          in guardian_top since 2026-12-02.
 // Purpose: Personalized fall-detection parameters, 5 height bands x 3
 //          sensitivity modes, taken from
 //          docs/fall/ArmGuardian_Fall_Detection_LUT.xlsx (sheet 1).
 //          mode and height come from the tablet over Bluetooth
 //          (bt_cmd_parser: E / A / S and H165).
 //
-//          Mode encoding follows the spreadsheet:
-//            2'b00 = high sensitivity   (elderly)
-//            2'b01 = medium sensitivity (adult)
-//            2'b10 = low sensitivity    (sport)
+//          Mode encoding is the one of bt_cmd_parser (NOT the column order
+//          of the spreadsheet):
+//            2'b00 = adult   (medium sensitivity)
+//            2'b01 = elderly (high sensitivity)
+//            2'b10 = sport   (low sensitivity)
 //            2'b11 = not used, treated as adult
 //
 //          Units: the spreadsheet gives thresholds in g for the GY-521 8-bit
@@ -26,8 +27,8 @@
 //
 //          ALL NUMBERS ARE ESTIMATES FROM THE SPREADSHEET, NOT FROM RECORDED
 //          TRIALS. When they change, update this file, the spreadsheet, and
-//          sim/fall/tb_fall_thresh_lut.v (and tools/fall_model.py once the
-//          integrator has switched over).
+//          sim/fall/tb_fall_thresh_lut.v and tools/fall_model.py param_lut()
+//          (bit-exact copy), then run tools/gen_fall_vectors.py.
 // Clock  : clk_i (125 MHz system clock). Outputs are registered, one cycle
 //          after mode_i / height_i change.
 // Reset  : rst_n_i, synchronous, active low. Reset values = adult, 170 cm.
@@ -37,7 +38,7 @@
 module fall_thresh_lut (
     input  wire        clk_i,
     input  wire        rst_n_i,
-    input  wire [1:0]  mode_i,       // 0 elderly, 1 adult, 2 sport (spreadsheet encoding)
+    input  wire [1:0]  mode_i,       // 0 adult, 1 elderly, 2 sport (bt_cmd_parser)
     input  wire [7:0]  height_i,     // cm
     output reg  [23:0] lft_sq_o  = 24'd23716,   // free-fall threshold, (g*256)^2
     output reg  [23:0] uft_sq_o  = 24'd589824,  // impact threshold, (g*256)^2
@@ -48,8 +49,8 @@ module fall_thresh_lut (
     output reg  [2:0]  band_o    = 3'd3         // height band index 0..4 (report only)
 );
 
-    localparam [1:0] MODE_ELDERLY = 2'b00;
-    localparam [1:0] MODE_ADULT   = 2'b01;
+    localparam [1:0] MODE_ADULT   = 2'b00;
+    localparam [1:0] MODE_ELDERLY = 2'b01;
     localparam [1:0] MODE_SPORT   = 2'b10;
 
     // ---- Height band ---------------------------------------------------------

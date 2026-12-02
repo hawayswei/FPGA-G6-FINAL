@@ -29,7 +29,7 @@
 //
 // Everything that is likely to be tuned (times, texts, colors) is a
 // parameter of the sub-modules and is set in the "Tuning" section below or
-// in rtl/fall/fall_param_lut.v (thresholds). See docs/TUNING.md.
+// in rtl/fall/fall_thresh_lut.v (thresholds). See docs/TUNING.md.
 // ============================================================================
 `timescale 1ns / 1ps
 
@@ -134,6 +134,7 @@ module guardian_top (
     wire [1:0] user_mode;
     wire [7:0] user_height;
     wire       cfg_update;
+    wire       cfg_query;                       // '?' received
 
     bt_uart_rx #(.CLKS_PER_BIT(UART_CLKS_PER_BIT)) u_bt_rx (
         .clk_i   (sysclk_i),
@@ -150,23 +151,29 @@ module guardian_top (
         .rx_valid_i   (bt_rx_valid),
         .mode_o       (user_mode),
         .height_o     (user_height),
-        .cfg_update_o (cfg_update)
+        .cfg_update_o (cfg_update),
+        .query_o      (cfg_query)
     );
 
     // ---- Fall detection -------------------------------------------------------
     wire [23:0] lft_sq, uft_sq, mag_sq;
-    wire [7:0]  fall_window;
+    wire [7:0]  fall_window, fall_ff_min;
+    wire [8:0]  lft_cg, uft_cg;                 // thresholds in 0.01 g (report only)
     wire        fall_pulse, mag_valid;
     wire [2:0]  fall_state;
 
-    fall_param_lut u_fall_lut (
+    fall_thresh_lut u_fall_lut (
         .clk_i    (sysclk_i),
         .rst_n_i  (rst_n),
         .mode_i   (user_mode),
         .height_i (user_height),
         .lft_sq_o (lft_sq),
         .uft_sq_o (uft_sq),
-        .window_o (fall_window)
+        .ff_min_o (fall_ff_min),
+        .window_o (fall_window),
+        .lft_cg_o (lft_cg),
+        .uft_cg_o (uft_cg),
+        .band_o   ()
     );
 
     fall_detect u_fall_detect (
@@ -179,6 +186,7 @@ module guardian_top (
         .lft_sq_i       (lft_sq),
         .uft_sq_i       (uft_sq),
         .window_i       (fall_window),
+        .ff_min_i       (fall_ff_min),
         .posture_en_i   (posture_en),
         .fall_o         (fall_pulse),
         .state_o        (fall_state),
@@ -254,6 +262,30 @@ module guardian_top (
     );
 
     // ---- Bluetooth: messages out ---------------------------------------------
+    // Two transmitters share bt_tx_o (both idle high, so they are ANDed):
+    //   bt_msg_tx     : alerts and "SET"
+    //   bt_cfg_report : answer to '?', starts only while bt_msg_tx is idle with
+    //                   nothing pending, and holds bt_msg_tx while it sends.
+    // Lines never mix and nothing is lost; an alert that comes while a report
+    // is being sent waits for it (at most one line, about 35 ms).
+    wire msg_tx, msg_busy, rep_tx, rep_busy;
+    assign bt_tx_o = msg_tx & rep_tx;
+
+    bt_cfg_report #(.CLKS_PER_BIT(UART_CLKS_PER_BIT)) u_bt_report (
+        .clk_i       (sysclk_i),
+        .rst_n_i     (rst_n),
+        .query_i     (cfg_query),
+        .line_busy_i (msg_busy),
+        .mode_i      (user_mode),
+        .height_i    (user_height),
+        .lft_cg_i    (lft_cg),
+        .uft_cg_i    (uft_cg),
+        .ff_min_i    (fall_ff_min),
+        .window_i    (fall_window),
+        .tx_o        (rep_tx),
+        .busy_o      (rep_busy)
+    );
+
     // The texts can be changed here without touching any logic (max 16 chars).
     bt_msg_tx #(
         .CLKS_PER_BIT (UART_CLKS_PER_BIT),
@@ -269,8 +301,9 @@ module guardian_top (
         .clk_i   (sysclk_i),
         .rst_n_i (rst_n),
         .req_i   ({1'b0, ev_ask, cfg_update, ev_temp_low, ev_temp_high, ev_ok, ev_sos, ev_fall}),
-        .tx_o    (bt_tx_o),
-        .busy_o  ()
+        .hold_i  (rep_busy),
+        .tx_o    (msg_tx),
+        .busy_o  (msg_busy)
     );
 
     // ---- Indicators -------------------------------------------------------------

@@ -1,6 +1,6 @@
 // ============================================================================
 // Module : bt_cfg_report
-// Owner  : member-b (new; wiring into guardian_top is done by the integrator)
+// Owner  : member-b (module), integrator (wiring in guardian_top)
 // Purpose: Answer the tablet's query command '?' with the settings now in
 //          use, as one text line:
 //
@@ -36,7 +36,7 @@ module bt_cfg_report #(
     input  wire       rst_n_i,
     input  wire       query_i,          // one-cycle pulse: send a report
     input  wire       line_busy_i,      // the other transmitter is using the line
-    input  wire [1:0] mode_i,           // 0 elderly, 1 adult, 2 sport (3 shown as adult)
+    input  wire [1:0] mode_i,           // 0 adult, 1 elderly, 2 sport (3 shown as adult)
     input  wire [7:0] height_i,         // cm
     input  wire [8:0] lft_cg_i,         // 0.01 g
     input  wire [8:0] uft_cg_i,         // 0.01 g
@@ -56,7 +56,7 @@ module bt_cfg_report #(
     wire       tx_busy;
 
     // snapshot of the settings, taken when a report starts
-    reg [1:0]  mode_r   = 2'd1;
+    reg [1:0]  mode_r   = 2'd0;
     reg [7:0]  height_r = 8'd0;
     reg [8:0]  lft_r    = 9'd0;
     reg [8:0]  uft_r    = 9'd0;
@@ -87,7 +87,7 @@ module bt_cfg_report #(
         end
     endfunction
 
-    wire [7:0] mode_ch = (mode_r == 2'd0) ? "E" :
+    wire [7:0] mode_ch = (mode_r == 2'd1) ? "E" :
                          (mode_r == 2'd2) ? "S" : "A";
 
     // character idx of the line
@@ -140,7 +140,7 @@ module bt_cfg_report #(
             idx_r      <= 6'd0;
             tx_start_r <= 1'b0;
             tx_data_r  <= 8'h00;
-            mode_r     <= 2'd1;
+            mode_r     <= 2'd0;
             height_r   <= 8'd0;
             lft_r      <= 9'd0;
             uft_r      <= 9'd0;

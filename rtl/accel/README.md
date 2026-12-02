@@ -19,7 +19,7 @@
 | `acl_i2c_master.v` | `acl_i2c_master` | 由 `gy521_i2c_master.v` 複製，只改模組名稱 |
 
 Testbench：`sim/accel/tb_acl_gy521.v`（含 `mpu6050_model.v`），xsim 結果 `TB PASS`。
-256 LSB/g 和下面 ADXL362 的 250 LSB/g 只差 2.4%，所以 `rtl/fall/` 的門檻與 `tools/fall_model.py` 沒有改。
+2026-12-02 起 `rtl/fall/` 的門檻與 `tools/fall_model.py` 都改用 256 LSB/g（換成 `fall_thresh_lut` 時一起改）。
 
 下面是舊的 ADXL362 說明。`acl_adxl362_ctrl.v`、`acl_spi_master.v` 仍留在資料夾裡但**已不使用**，`constr/acl2.xdc` 已刪除。
 

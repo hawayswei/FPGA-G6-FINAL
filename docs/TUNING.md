@@ -14,15 +14,15 @@
 | 藍牙鮑率 | `rtl/top/guardian_top.v` | `UART_CLKS_PER_BIT` | 13021（9600 baud） |
 | 送到手機的文字 | `rtl/top/guardian_top.v` | `u_bt_msg` 的 `MSG0`～`MSG7` | FALL、SOS、OK、TEMP HIGH、TEMP LOW、SET、ARE YOU OK? |
 | 哪個事件送哪則訊息 | `rtl/top/guardian_top.v` | `u_bt_msg` 的 `.req_i` | 見第 2 節 |
-| 手機指令的字母 | `rtl/bluetooth/bt_cmd_parser.v` | `CH_ADULT` 等 localparam | A、E、S、H |
+| 手機指令的字母 | `rtl/bluetooth/bt_cmd_parser.v` | `CH_ADULT` 等 localparam | A、E、S、H、?（查詢設定） |
 | 身高可接受範圍與預設 | `rtl/bluetooth/bt_cmd_parser.v` | `HEIGHT_MIN`、`HEIGHT_MAX`、`HEIGHT_DEFAULT` | 100～220，預設 170 |
-| 各模式的失重／撞擊閾值 | `rtl/fall/fall_param_lut.v` **和** `tools/fall_model.py` 的 `param_lut` | `LFT_*`、`UFT_*` | 成人 0.5 g／2.5 g；老人 0.6／2.0；運動 0.4／3.0 |
-| 身高對應的時間窗 | 同上 | `HEIGHT_BAND_*`、`WINDOW_*` | 600～750 ms |
-| 失重要持續多久才算 | `rtl/fall/fall_detect.v` **和** `tools/fall_model.py` | `FF_MIN_SAMPLES` | 5 筆（50 ms） |
+| 各模式的失重／撞擊閾值（5 身高區間 × 3 模式） | `rtl/fall/fall_thresh_lut.v` **和** `tools/fall_model.py` 的 `LFT_CG`、`UFT_CG` | case 表 | 成人 170 cm：0.60 g／3.00 g；全表見 `docs/fall/ArmGuardian_Fall_Detection_LUT.xlsx` |
+| 身高對應的時間窗 | 同上，`WINDOW` | `HEIGHT_B1`～`HEIGHT_B4`、`window` | 450～560 ms（150/160/170/180 cm 分區） |
+| 失重要持續多久才算 | 同上，`FF_MIN` | `ff_min` | 依模式與身高 50～120 ms；成人 170 cm 為 90 ms |
 | 撞擊後等多久才開始看靜止 | 同上 | `SETTLE_SAMPLES` | 100 筆（1 秒） |
 | 靜止要看多久、容許幾筆在動 | 同上 | `STILL_SAMPLES`、`STILL_MAX_BAD` | 200 筆（2 秒）、30 筆 |
-| 「靜止」的合成加速度範圍 | 同上 | `STILL_LO_SQ`、`STILL_HI_SQ` | 0.8 g～1.2 g |
-| 姿勢改變的角度門檻 | 同上 | `POSTURE_DOT_MAX` | 44000（約 45 度） |
+| 「靜止」的合成加速度範圍 | `rtl/fall/fall_detect.v` **和** `tools/fall_model.py` | `STILL_LO_SQ`、`STILL_HI_SQ` | 0.8 g～1.2 g（42025～94249） |
+| 姿勢改變的角度門檻 | 同上 | `POSTURE_DOT_MAX` | 46341（約 45 度） |
 | 溫度區間的邊界 | `rtl/temp/tmp_zone.v`（或在 `guardian_top.v` 的 `u_tmp_zone` 覆寫） | `T1`～`T4`、`HYST` | 30、34、37.5、38.5 °C，遲滯 0.5 °C |
 | 各溫度區間的顏色與亮度 | 同上 | `COLOR0`～`COLOR4` | 紫、藍、綠、橘、紅 |
 | 多久讀一次溫度 | `rtl/temp/tmp_tmp3_reader.v` | `POLL_CYCLES` | 0.25 秒 |
@@ -32,7 +32,7 @@
 | 腳位 | `constr/*.xdc` | 各檔 | 見各檔註解 |
 | 假資料的劇本 | `rtl/accel/acl_test_source.v` | `REST_SAMPLES`、`LIE_SAMPLES` 與 always 區塊 | 站 15 秒、失重、撞擊、躺 6 秒 |
 
-單位換算：加速度 1 g ≈ 250；閾值存的是平方，例如 2.5 g → (2.5 × 250)² = 390625。溫度以 0.5 °C 為單位，例如 37.5 °C → 75。取樣 100 Hz，100 筆 = 1 秒。
+單位換算：加速度 1 g = 256（GY-521 原始值 ÷ 16）；閾值存的是平方，例如 3.00 g → (3.00 × 256)² = 589824。用整數算：`lsb = (cg × 256 + 50) // 100`，`cg` 是 0.01 g。溫度以 0.5 °C 為單位，例如 37.5 °C → 75。取樣 100 Hz，100 筆 = 1 秒。
 
 ## 2. 事件與訊息的對應（`guardian_top.v` 的 `.req_i`）
 
@@ -51,7 +51,7 @@
 
 ## 3. 一定要兩邊一起改的地方
 
-`rtl/fall/fall_detect.v`、`rtl/fall/fall_param_lut.v` 和 `tools/fall_model.py` 是同一套演算法的兩份（硬體一份、電腦一份）。統計程式靠電腦那份來預測 FPGA 的判定，所以**兩邊的數值與邏輯必須相同**。
+`rtl/fall/fall_detect.v`、`rtl/fall/fall_thresh_lut.v` 和 `tools/fall_model.py` 是同一套演算法的兩份（硬體一份、電腦一份）。統計程式靠電腦那份來預測 FPGA 的判定，所以**兩邊的數值與邏輯必須相同**。
 
 ## 4. 改完要做的事
 
