@@ -6,6 +6,9 @@
 //          -> LEDs and Bluetooth messages; Bluetooth commands set the user
 //          mode and height; TMP3 temperature -> RGB LED and Bluetooth events.
 //          An ILA records the acceleration stream for the fall experiments.
+// Sensor : GY-521 (MPU-6050, I2C 0x68) on the Arduino header SCL/SDA pins
+//          (P15/P16), replacing the Pmod ACL2 since 2026-11-30. Values are
+//          scaled to 256 LSB/g in acl_gy521 (old ADXL362 scale: ~250 LSB/g).
 // Clock  : sysclk_i = 125 MHz (PYNQ-Z2 pin H16). All logic uses this clock.
 // Reset  : synchronous, active-low rst_n from button btn_i[3].
 //
@@ -17,7 +20,8 @@
 //   sw_i[1]  : 1 = fall detector also requires a posture change
 // Indicators
 //   led_o[0] : heartbeat, about 1 Hz
-//   led_o[1] : acceleration source OK (sensor ID read, or test data selected)
+//   led_o[1] : acceleration source OK (GY-521 answers and data is live, or
+//              test data selected)
 //   led_o[2] : blinks while asking "Are you OK?"
 //   led_o[3] : ALARM
 //   LD4 (RGB): temperature zone color (off when the TMP3 does not answer)
@@ -38,11 +42,9 @@ module guardian_top (
     output wire       led4_g_o,
     output wire       led4_b_o,
     output wire       led5_b_o,     // RGB LED LD5, blue only
-    // Pmod ACL2 (ADXL362) on Pmod A, top row
-    output wire       acl_cs_n_o,
-    output wire       acl_mosi_o,
-    input  wire       acl_miso_i,
-    output wire       acl_sclk_o,
+    // GY-521 (MPU-6050) on the Arduino header I2C pins, open drain
+    inout  wire       gy_scl_io,
+    inout  wire       gy_sda_io,
     // Bluetooth module (UART) on Pmod A, bottom row
     output wire       bt_tx_o,      // FPGA -> module RXD
     input  wire       bt_rx_i,      // module TXD -> FPGA
@@ -88,18 +90,23 @@ module guardian_top (
     wire signed [15:0] sen_x, sen_y, sen_z, tst_x, tst_y, tst_z;
     wire               sen_valid, sen_dev_ok, tst_valid;
 
-    acl_adxl362_ctrl u_accel (
+    wire gy_scl_low, gy_sda_low;
+    assign gy_scl_io = gy_scl_low ? 1'b0 : 1'bz;       // open drain
+    assign gy_sda_io = gy_sda_low ? 1'b0 : 1'bz;
+
+    acl_gy521 u_accel (
         .clk_i        (sysclk_i),
         .rst_n_i      (rst_n),
-        .cs_n_o       (acl_cs_n_o),
-        .sclk_o       (acl_sclk_o),
-        .mosi_o       (acl_mosi_o),
-        .miso_i       (acl_miso_i),
+        .scl_i        (gy_scl_io),
+        .sda_i        (gy_sda_io),
+        .scl_low_o    (gy_scl_low),
+        .sda_low_o    (gy_sda_low),
         .accel_x_o    (sen_x),
         .accel_y_o    (sen_y),
         .accel_z_o    (sen_z),
         .data_valid_o (sen_valid),
-        .dev_ok_o     (sen_dev_ok)
+        .dev_ok_o     (sen_dev_ok),
+        .who_o        ()
     );
 
     acl_test_source u_test_source (
