@@ -9,19 +9,23 @@ human.
 - FPGA course final project, group 6: "Invisible Guardian" (working title,
   may change), a wearable elder-care system on a PYNQ-Z2 board
   (xc7z020clg400-1). Pure PL, all Verilog, PS unused. No machine learning.
-- Function: fall detection from 3-axis acceleration only (PmodACL2 / ADXL362,
-  SPI) with a personalized threshold from user mode and height (sent by phone
+- Function: fall detection from 3-axis acceleration only (GY-521 / MPU-6050,
+  I2C 0x68 on the Arduino header SCL = P15, SDA = P16; replaced the Pmod ACL2
+  on 2026-12-02) with a personalized threshold from user mode and height (sent by phone
   over Bluetooth); on a fall the OLED asks "Are you OK?" and the wearer has
   **10 s** to press a button to cancel, otherwise ALARM latches and a Bluetooth
   alert goes to the phone; manual SOS by button; Pmod TMP3 (I2C) body
   temperature shown on the RGB LED and OLED.
-- Subsystems: accelerometer SPI, fall detection, temperature I2C, Bluetooth
+- Parts in use: PYNQ-Z2, GY-521, 1602A LCD, buzzer, Pmod TMP3, Bluetooth
+  module, breadboard and resistors. Pin source of truth: `docs/PIN_MAP.md`;
+  wiring: `docs/WIRING.md`.
+- Subsystems: accelerometer I2C, fall detection, temperature I2C, Bluetooth
   UART, OLED, control FSM (10 s timer, ALARM latch, buttons).
 - Proposal: `FPGA期末專題提案書.pdf` (outside the repo). The 10 s timeout is
   decided; page 6 of the proposal still says 5 s and is a typo.
 - Toolchain: Vivado 2019.2 on Windows 11, same version for the whole team.
   Typical install: `D:/Xilinx/Vivado/2019.2/bin/vivado.bat`.
-- Team of 3. The human maintainer is the **integrator**. Teammates are
+- Team of 3 (branches `member-b/c/d` exist). The human maintainer is the **integrator**. Teammates are
   beginners with git and use a GUI (GitKraken or GitHub Desktop) plus a chat AI.
 - History: the earlier "desktop pet" topic was dropped; its camera/vision/CNN/
   HDMI/servo folders were removed. The generic skeleton (top, reset sync,
@@ -36,10 +40,12 @@ human.
 | `sim/<subsystem>/` | testbenches, mirror of `rtl/` | owner |
 | `constr/` | `.xdc` files, split by function | integrator only |
 | `ip/` | single-IP `.xci` files only | integrator only |
-| `scripts/` | Tcl and `.bat` helpers (`capture.tcl` records trials through the ILA) | integrator only |
+| `scripts/` | Tcl and `.bat` helpers: `build.tcl` (full build -> `build/guardian/*.bit/.ltx`), `capture.tcl` (records trials through the ILA), `check.tcl`, `create_project.tcl` | integrator only |
+| `hw_tests/<part>/` | standalone board tests per part (GY-521, LCD, buzzer, OLED); not part of `guardian_top` | integrator |
 | `tools/` | Python: trial statistics, bit-exact fall model, test vector generator | integrator |
 | `data/trials/` | recorded trials, one small CSV each (`_report/` is generated, ignored) | anyone |
 | `docs/` | spec, manuals, templates, AI rules | anyone, keep tidy |
+| `docs/agent-log/` | one log per branch + `REQUESTS.md` (see "Agent workflow") | each agent: own branch log only |
 
 Subsystem folders (proposed, not final): `accel`, `fall`, `temp`, `bluetooth`,
 `oled`, `ctrl`. Every subsystem folder must contain a `README.md` (copy
@@ -53,9 +59,9 @@ Subsystem folders (proposed, not final): `accel`, `fall`, `temp`, `bluetooth`,
    logs. `.gitignore` covers these; do not use `git add -f`.
 3. Only the integrator changes `rtl/top/guardian_top.v`, `constr/*.xdc`, `ip/`,
    `scripts/`. If you are working for a teammate and need such a change, write
-   the request into the PR description or tell the human; do not edit.
-4. Teammates push only to their own branch (`member-b`, `member-c`; names may
-   change). Only the integrator merges into `main`.
+   the request into `docs/agent-log/REQUESTS.md` and tell the human; do not edit.
+4. Teammates push only to their own branch (`member-b`, `member-c`,
+   `member-d`). Only the integrator merges into `main`.
 5. On any merge conflict: stop, show the human the conflicting files, and wait.
    Do not resolve a conflict for a teammate's file without being told.
 6. Do not use Vivado Block Design. IP cores only as single `.xci` in `ip/`.
@@ -103,8 +109,28 @@ Subsystem folders (proposed, not final): `accel`, `fall`, `temp`, `bluetooth`,
   through Tcl; re-read the written file.
 - Program the board over USB-JTAG. The agent cannot see the physical LEDs;
   ask the human to report board behavior.
-- Claude cannot run git. Files are written to the working folder, then the
-  human commits and pushes with the GUI.
+- Git: the integrator's agent may commit, merge and push when the human asks.
+  Teammates' agents: follow what your human allows; many teammates commit and
+  push with GitKraken themselves.
+- Accelerometer scale in `guardian_top`: GY-521 raw +-8 g (4096 LSB/g) is
+  shifted right by 4 in `acl_gy521` -> 256 LSB/g. `tools/` still assume
+  250 LSB/g (2.4 % off). Excel LUT in `docs/fall/` is a hypothesis being
+  tested; do not copy it into RTL without the integrator.
+- ILA capture: trigger on `accel_valid` (`run_hw_ila`), not `-trigger_now`,
+  which ignores the storage qualifier on the board.
+
+## Agent workflow (every Claude/AI agent, every session)
+
+1. **Start**: `git pull`, check the branch, read this file, then
+   `docs/agent-log/REQUESTS.md` and the latest entries of every
+   `docs/agent-log/<branch>.md` (what the others did, which files they touch).
+2. **While working**: edit only files your owner is allowed to edit (repo map).
+   If you need an integrator-only change, add an item to `REQUESTS.md`.
+3. **End of session** (before the human commits): append ONE entry to
+   `docs/agent-log/<your-branch>.md` using the template in
+   `docs/agent-log/README.md`. Never edit another branch's log.
+4. Logs are append-only, newest entry at the bottom, English or Traditional
+   Chinese, short (5-10 lines).
 
 ## Spec and deadlines
 
