@@ -65,6 +65,11 @@ if {[catch {
     exit 1
 }
 
+if {$wns < 0} {
+    puts "BUILD FAILED: timing not met, WNS = $wns ns (see build/guardian/timing.rpt)"
+    write_result $result_file "FAIL: timing WNS=$wns"
+    exit 1
+}
 puts "BUILD PASSED: WNS = $wns ns"
 write_result $result_file "PASS WNS=$wns"
 exit 0
