@@ -73,6 +73,8 @@ Pmod A、Pmod B（板上絲印 `PMODA`、`PMODB`）都是 2 排 × 6 孔的母�
 
 ### 3.2 加速度計 Pmod ACL2 → Pmod A **上排**
 
+> **2026-12-02 起已改用 GY-521，本節（ACL2）不再適用。** GY-521 接法見《跌倒實驗手冊》（`03-fall-experiment-guide.md`）第 3 節；燒錄檔改用 `scripts/build.tcl` 產生。
+
 ACL2 接頭上排 6 腳的順序和 Pmod A 上排一一對應。**直接把模組插進 Pmod A 上排就全部對好**；用杜邦線延長時照下表。
 
 | 線 | Pmod ACL2 的腳（模組絲印） | 接到 Pmod A | FPGA 腳位 | 程式裡的訊號 |
