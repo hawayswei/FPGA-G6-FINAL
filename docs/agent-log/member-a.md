@@ -13,3 +13,10 @@
 - 驗證：2019.2 xsim 全部 12 個 testbench PASS；build PASS，WNS +0.596 ns（最差路徑在 ILA 內部）；上板沒測
 - 沒做完 / 下一步：上板測 `?` 回報與跌倒偵測；錄實驗資料後重新決定 Excel 的門檻與撞擊視窗（450–560 ms 可能太短）
 - 給其他人的訊息或問題：member-b 之後新增請求請在 REQUESTS.md 加一列；Pull 後在 Vivado 重跑 scripts/create_project.tcl（fall_param_lut.v 已刪）
+
+## 2026-12-02  李緒威 / Claude Code
+- 做了什麼：1602A LCD 與蜂鳴器整合進 guardian_top。LCD 平常顯示 X/Y/Z（g）與模式／身高；跌倒後顯示 `ARE YOU OK?` 倒數、撞擊峰值 PK 與門檻 TH；警報顯示 FALL / SOS；每次畫面更新重送 4-bit 同步，亂碼會自己恢復。蜂鳴器：詢問每秒短嗶、警報 250 ms 響停；BTN1 靜音。build.tcl 改成 WNS < 0 時回報 FAIL
+- 改了哪些檔：rtl/lcd/（lcd_1602_driver、lcd_status_screen、lcd_peak_meter、README）、rtl/buzzer/（buz_alarm、README）、rtl/top/guardian_top.v、constr/lcd_buzzer.xdc、sim/lcd/tb_lcd_buzzer.v、scripts/build.tcl、docs/PIN_MAP.md、docs/manual/02、CLAUDE.md（前綴 lcd_、buz_）、hw_tests/buzzer/README.md
+- 驗證：tb_lcd_buzzer PASS；build WNS +0.819 ns（前兩次 -1.685 / -1.854 ns，已把開根號與文字格式化改成多級暫存器）；上板 LCD 各畫面正確；跌倒用手拿感測器模擬（沒有配戴）能觸發詢問與警報
+- 沒做完 / 下一步：**蜂鳴器上板不響**，連 hw_tests/buzzer 測試檔也不響但 LD0 有閃 → 硬體問題，步驟見 rtl/buzzer/README.md；配戴後正式錄跌倒資料（03 手冊、Excel 參數驗證）
+- 給其他人的訊息或問題：Pull 後在 Vivado 重跑 scripts/create_project.tcl（新增 rtl/lcd、rtl/buzzer、constr/lcd_buzzer.xdc）；BTN1 現在是蜂鳴器靜音

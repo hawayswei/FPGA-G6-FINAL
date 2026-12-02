@@ -16,7 +16,7 @@
 | Pmod A 上排 pin 1–4 | ~~PmodACL2 (SPI)~~ | cs_n Y18, mosi Y19, miso Y16, sclk Y17 | Pmod pin 5/6 (3.3 V) | **2026-11-30 決定由 GY-521 取代**；2026-12-02 已整合，`acl2.xdc` 已刪除，這 4 腳已釋出 |
 | Pmod A 下排 pin 9–10 | 藍牙模組 UART | tx W18, rx W19 (PULLUP) | Pmod pin 11/12 (3.3 V) | 主專案 `bt.xdc` |
 | Pmod B 上排 pin 3–4 | Pmod TMP3 (I2C 0x48) | scl T11, sda T10 (PULLUP) | Pmod pin 5/6 (3.3 V) | 主專案 `tmp3.xdc` |
-| Arduino 數位 AR8–AR13 | 1602A LCD (4-bit) | RS V17, E V18, D4 T16, D5 R17, D6 P18, D7 N17 | **5 V**；RW 接 GND；V0 串 5.6 kΩ 到 GND | `hw_tests/lcd1602`，已實測 |
+| Arduino 數位 AR8–AR13 | 1602A LCD (4-bit) | RS V17, E V18, D4 T16, D5 R17, D6 P18, D7 N17 | **5 V**；RW 接 GND；V0 串 5.6 kΩ 到 GND | `hw_tests/lcd1602`，已實測；2026-12-02 起主專案 `constr/lcd_buzzer.xdc` |
 | Arduino `SCL` / `SDA` | 0.96" OLED (I2C 0x3C) | scl **P15**, sda **P16** | **3.3 V** | `hw_tests/ssd1306_oled`，已實測 |
 
 注意：課程 XDC 寫 `ar_scl = P16`、`ar_sda = P15`，OLED 實測要對調才會動（SCL = P15、SDA = P16）。
@@ -28,7 +28,7 @@
 |---|---|---|---|---|
 | GY-521 (MPU-6050, I2C 0x68) | Arduino `SCL` / `SDA`（與 OLED 共用匯流排） | scl P15, sda P16 | **3.3 V** | **主專案的加速度計（取代 ACL2）**；位址 0x68 與 OLED 0x3C 不衝突；XDA、XCL 不接；AD0 不接（= 0x68） |
 | GY-521 INT（選用） | AR7 | U17 | — | 先不接，保留 |
-| Seeed Grove Buzzer v1.3 (GND VCC NC SIG) | AR4 | V15 | 先 3.3 V | 用 Grove 轉杜邦線（黑 GND、紅 VCC、白 NC、黃 SIG）；SIG 經 R1 推電晶體 Q1；NC 不接 |
+| Seeed Grove Buzzer v1.3 (GND VCC NC SIG) | AR4 | V15 | 先 3.3 V | 用 Grove 轉杜邦線（黑 GND、紅 VCC、白 NC、黃 SIG）；SIG 經 R1 推電晶體 Q1；NC 不接。2026-12-02 起主專案 `constr/lcd_buzzer.xdc` |
 
 ## 3. 尚未使用（可再分配）
 
