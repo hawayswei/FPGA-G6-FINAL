@@ -14,8 +14,9 @@ LANGUAGE AND STYLE
 - Verilog-2001 only. No SystemVerilog (no logic, always_ff, interfaces).
 - One module per file. File name = module name + ".v".
 - Module names start with a subsystem prefix: acl_, fall_, tmp_, bt_, oled_,
-  ctrl_ (accelerometer SPI, fall detection, temperature I2C, Bluetooth UART,
-  OLED, control/FSM).
+  ctrl_ (accelerometer = GY-521 / MPU-6050 over I2C, fall detection,
+  temperature I2C, Bluetooth UART, OLED, control/FSM). acl_ data is signed
+  16-bit at 256 LSB/g, 100 Hz (module acl_gy521).
 - Every port name ends with _i (input) or _o (output). Active-low signals
   put _n before the suffix, e.g. rst_n_i.
 - All comments in English. Start the file with a header comment containing:
