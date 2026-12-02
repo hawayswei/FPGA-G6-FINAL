@@ -73,7 +73,7 @@ Subsystem folders (proposed, not final): `accel`, `fall`, `temp`, `bluetooth`,
 - Verilog-2001 only (`.v`). No SystemVerilog.
 - One module per file; file name = module name.
 - Module names carry the subsystem prefix: `acl_`, `fall_`, `tmp_`, `bt_`,
-  `oled_`, `ctrl_`. Top is `guardian_top`.
+  `oled_`, `ctrl_`, `lcd_`, `buz_`. Top is `guardian_top`.
 - Ports end in `_i` (input) or `_o` (output). Active-low signals end in `_n`
   before the direction suffix, for example `rst_n_i`.
 - One clock: 125 MHz `sysclk_i`. Slower rates use clock enables, not

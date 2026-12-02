@@ -15,6 +15,7 @@
 // Controls
 //   btn_i[0] : user button. ASK: short press = I am OK (cancel).
 //              ALARM: short press = clear. Any time: hold 2 s = manual SOS.
+//   btn_i[1] : short press = buzzer mute on/off (LCD shows "MU" while muted)
 //   btn_i[3] : reset
 //   sw_i[0]  : 1 = use the built-in test data instead of the sensor
 //   sw_i[1]  : 1 = fall detector also requires a posture change
@@ -26,6 +27,9 @@
 //   led_o[3] : ALARM
 //   LD4 (RGB): temperature zone color (off when the TMP3 does not answer)
 //   LD5 blue : fall detector is busy (free fall seen, checking impact/stillness)
+//   LCD 1602 : normal = X/Y/Z in g + mode/height; ASK = "ARE YOU OK?" with
+//              countdown, peak |a| and impact threshold; ALARM = FALL / SOS
+//   Buzzer   : ASK = short beep every second, ALARM = 250 ms on/off
 //
 // Everything that is likely to be tuned (times, texts, colors) is a
 // parameter of the sub-modules and is set in the "Tuning" section below or
@@ -50,7 +54,13 @@ module guardian_top (
     input  wire       bt_rx_i,      // module TXD -> FPGA
     // Pmod TMP3 (I2C) on Pmod B
     output wire       tmp_scl_o,
-    inout  wire       tmp_sda_io
+    inout  wire       tmp_sda_io,
+    // 1602A LCD (4-bit, write-only) on Arduino AR8..AR13
+    output wire       lcd_rs_o,
+    output wire       lcd_e_o,
+    output wire [3:0] lcd_d_o,
+    // Grove buzzer (active, high = sound) on Arduino AR4
+    output wire       buzzer_sig_o
 );
 
     // ---- Tuning ---------------------------------------------------------------
@@ -304,6 +314,66 @@ module guardian_top (
         .hold_i  (rep_busy),
         .tx_o    (msg_tx),
         .busy_o  (msg_busy)
+    );
+
+    // ---- LCD and buzzer ---------------------------------------------------------
+    wire [11:0] peak_lsb, thr_lsb;
+    wire        mute_short, buz_sound;
+    reg         mute_r = 1'b0;
+
+    ctrl_button #(.LONG_CYCLES(LONG_PRESS_CYC)) u_mute_button (
+        .clk_i   (sysclk_i),
+        .rst_n_i (rst_n),
+        .btn_i   (btn_i[1]),
+        .short_o (mute_short),
+        .long_o  (),
+        .held_o  ()
+    );
+
+    always @(posedge sysclk_i) begin
+        if (!rst_n)          mute_r <= 1'b0;
+        else if (mute_short) mute_r <= ~mute_r;
+    end
+
+    lcd_peak_meter u_peak (
+        .clk_i       (sysclk_i),
+        .rst_n_i     (rst_n),
+        .mag_valid_i (mag_valid),
+        .mag_sq_i    (mag_sq),
+        .state_i     (fall_state),
+        .uft_sq_i    (uft_sq),
+        .fall_i      (fall_pulse),
+        .peak_o      (peak_lsb),
+        .thr_o       (thr_lsb)
+    );
+
+    lcd_status_screen u_lcd (
+        .clk_i       (sysclk_i),
+        .rst_n_i     (rst_n),
+        .accel_x_i   (accel_x),
+        .accel_y_i   (accel_y),
+        .accel_z_i   (accel_z),
+        .accel_ok_i  (accel_ok),
+        .sys_state_i (sys_state),
+        .ask_left_i  (ask_left),
+        .alarm_sos_i (alarm_sos),
+        .peak_i      (peak_lsb),
+        .thr_i       (thr_lsb),
+        .mode_i      (user_mode),
+        .height_i    (user_height),
+        .mute_i      (mute_r),
+        .lcd_rs_o    (lcd_rs_o),
+        .lcd_e_o     (lcd_e_o),
+        .lcd_d_o     (lcd_d_o)
+    );
+
+    buz_alarm u_buzzer (
+        .clk_i       (sysclk_i),
+        .rst_n_i     (rst_n),
+        .sys_state_i (sys_state),
+        .mute_i      (mute_r),
+        .sig_o       (buzzer_sig_o),
+        .sound_o     (buz_sound)
     );
 
     // ---- Indicators -------------------------------------------------------------
