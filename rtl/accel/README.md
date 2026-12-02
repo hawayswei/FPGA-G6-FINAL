@@ -8,6 +8,21 @@
 | 時脈 | 125 MHz `clk_i`。SCLK 約 0.99 MHz，由計數器產生，不是衍生時脈 |
 | 重置 | 同步、低電位有效 `rst_n_i` |
 
+## 2026-12-02 更新：改用 GY-521
+
+主專案現在用 **`acl_gy521`**（GY-521 / MPU-6050，I2C 0x68，Arduino 排座 SCL = P15、SDA = P16，腳位在 `constr/gy521.xdc`）。
+
+| 檔案 | 模組 | 用途 |
+|---|---|---|
+| `acl_gy521.v` | `acl_gy521` | 主專案的加速度前端：讀取 ±8 g（4096 LSB/g）、100 Hz，再右移 4 位換成 **256 LSB/g**；對外介面和舊的 `acl_adxl362_ctrl` 相同（`accel_x/y/z_o`、`data_valid_o`、`dev_ok_o`） |
+| `acl_mpu6050_reader.v` | `acl_mpu6050_reader` | 由 `hw_tests/gy521_mpu6050/rtl/gy521_accel_reader.v` 複製，只改模組名稱（已上板驗證） |
+| `acl_i2c_master.v` | `acl_i2c_master` | 由 `gy521_i2c_master.v` 複製，只改模組名稱 |
+
+Testbench：`sim/accel/tb_acl_gy521.v`（含 `mpu6050_model.v`），xsim 結果 `TB PASS`。
+256 LSB/g 和下面 ADXL362 的 250 LSB/g 只差 2.4%，所以 `rtl/fall/` 的門檻與 `tools/fall_model.py` 沒有改。
+
+下面是舊的 ADXL362 說明。`acl_adxl362_ctrl.v`、`acl_spi_master.v` 仍留在資料夾裡但**已不使用**，`constr/acl2.xdc` 已刪除。
+
 ## 功能
 
 透過 SPI 讀取 Pmod ACL2（ADXL362 三軸加速度計）。上電後自動初始化感測器，之後每 10 ms（100 Hz）輸出一組 X、Y、Z 加速度。
