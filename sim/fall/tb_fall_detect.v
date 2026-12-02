@@ -1,6 +1,6 @@
 // ============================================================================
 // Testbench : tb_fall_detect
-// DUT       : fall_detect + fall_param_lut (adult mode, 170 cm)
+// DUT       : fall_detect + fall_thresh_lut (adult mode, 170 cm)
 // Vectors   : fall_vectors.mem, made by "python tools/gen_fall_vectors.py"
 //             from the Python model. Each line: posture_en, expected fall
 //             flag, x, y, z. The file must be in the simulation run folder
@@ -23,7 +23,7 @@ module tb_fall_detect;
     reg  signed [15:0] accel_x_i = 16'sd0, accel_y_i = 16'sd0, accel_z_i = 16'sd0;
     reg                posture_en_i = 1'b0;
     wire [23:0]        lft_sq, uft_sq;
-    wire [7:0]         window;
+    wire [7:0]         window, ff_min;
     wire               fall_o;
     wire [2:0]         state_o;
     wire [23:0]        mag_sq_o;
@@ -34,14 +34,18 @@ module tb_fall_detect;
     integer    errors = 0, falls = 0, expected_falls = 0;
     reg        fall_seen;
 
-    fall_param_lut u_lut (
+    fall_thresh_lut u_lut (
         .clk_i    (clk_i),
         .rst_n_i  (rst_n_i),
-        .mode_i   (2'd0),
+        .mode_i   (2'd0),          // adult
         .height_i (8'd170),
         .lft_sq_o (lft_sq),
         .uft_sq_o (uft_sq),
-        .window_o (window)
+        .ff_min_o (ff_min),
+        .window_o (window),
+        .lft_cg_o (),
+        .uft_cg_o (),
+        .band_o   ()
     );
 
     fall_detect dut (
@@ -54,6 +58,7 @@ module tb_fall_detect;
         .lft_sq_i       (lft_sq),
         .uft_sq_i       (uft_sq),
         .window_i       (window),
+        .ff_min_i       (ff_min),
         .posture_en_i   (posture_en_i),
         .fall_o         (fall_o),
         .state_o        (state_o),

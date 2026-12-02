@@ -113,9 +113,12 @@ Subsystem folders (proposed, not final): `accel`, `fall`, `temp`, `bluetooth`,
   Teammates' agents: follow what your human allows; many teammates commit and
   push with GitKraken themselves.
 - Accelerometer scale in `guardian_top`: GY-521 raw +-8 g (4096 LSB/g) is
-  shifted right by 4 in `acl_gy521` -> 256 LSB/g. `tools/` still assume
-  250 LSB/g (2.4 % off). Excel LUT in `docs/fall/` is a hypothesis being
-  tested; do not copy it into RTL without the integrator.
+  shifted right by 4 in `acl_gy521` -> 256 LSB/g. Since 2026-12-02
+  `rtl/fall/` and `tools/` also use 256 LSB/g. The Excel LUT in `docs/fall/`
+  is in `fall_thresh_lut.v` (estimates, to be re-tuned from recorded
+  trials); change it only together with `tools/fall_model.py`.
+- Mode encoding everywhere: 0 adult, 1 elderly, 2 sport (3 = adult). The
+  Excel column order (elderly, adult, sport) is different.
 - ILA capture: trigger on `accel_valid` (`run_hw_ila`), not `-trigger_now`,
   which ignores the storage qualifier on the board.
 

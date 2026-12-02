@@ -13,10 +13,10 @@ the recorded trials are for.
 import os
 import random
 
-from fall_model import FallDetector, param_lut, MODE_ADULT
+from fall_model import FallDetector, param_lut, MODE_ADULT, G_LSB
 
 rng = random.Random(1)
-G = 250
+G = G_LSB
 
 
 def noisy(x, y, z, n=4):
@@ -59,9 +59,9 @@ def scenarios():
 
 
 def main():
-    lft_sq, uft_sq, window = param_lut(MODE_ADULT, 170)
+    lft_sq, uft_sq, ff_min, window = param_lut(MODE_ADULT, 170)
     lines, total_falls = [], 0
-    det = FallDetector(lft_sq, uft_sq, window)
+    det = FallDetector(lft_sq, uft_sq, window, ff_min_samples=ff_min)
     for name, posture_en, samples, expected in scenarios():
         det.posture_en = bool(posture_en)
         falls = 0
@@ -80,7 +80,7 @@ def main():
     with open(out, "w", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
     print("wrote %d samples, %d falls -> %s" % (len(lines), total_falls, os.path.normpath(out)))
-    print("thresholds: lft_sq=%d uft_sq=%d window=%d" % (lft_sq, uft_sq, window))
+    print("thresholds: lft_sq=%d uft_sq=%d ff_min=%d window=%d" % (lft_sq, uft_sq, ff_min, window))
 
 
 if __name__ == "__main__":

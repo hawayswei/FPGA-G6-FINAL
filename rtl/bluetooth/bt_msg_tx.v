@@ -7,6 +7,10 @@
 //          The texts are parameters (up to 16 characters each), so they can
 //          be changed where this module is instantiated without touching
 //          the logic. An empty string disables that message.
+//          hold_i = 1 stops a NEW message from starting (another transmitter
+//          shares the line); a message already being sent is not cut, and
+//          requests are still remembered. busy_o is 1 while messages are
+//          pending, so the other transmitter can wait for it.
 // Clock  : clk_i (125 MHz system clock).
 // Reset  : rst_n_i, synchronous, active low.
 // ============================================================================
@@ -26,6 +30,7 @@ module bt_msg_tx #(
     input  wire       clk_i,
     input  wire       rst_n_i,
     input  wire [7:0] req_i,           // one-cycle pulses, bit n = send MSGn
+    input  wire       hold_i,          // 1 = do not start a new message
     output wire       tx_o,
     output wire       busy_o
 );
@@ -100,7 +105,7 @@ module bt_msg_tx #(
 
             case (state_r)
                 ST_IDLE: begin
-                    if (any) begin
+                    if (any && !hold_i) begin
                         pending_r <= (pending_r | req_i) & ~(8'd1 << sel);
                         text_r    <= msg_text(sel);
                         left_r    <= 5'd16;

@@ -6,8 +6,12 @@
 | `README.md` | 本檔：查表的評估（2026-11-30）與之後要怎麼改 |
 
 **這份 Excel 是設計草稿，不是硬體的真實數值來源。** 硬體實際用的數值只在
-`rtl/fall/fall_param_lut.v`、`rtl/fall/fall_detect.v` 和 `tools/fall_model.py`（三者必須一致，見 `docs/TUNING.md`）。
-決定採用查表後，把數值抄進這三個檔案；之後實測改了數值，也要回頭更新 Excel，或在 Excel 標註「已過時」。
+`rtl/fall/fall_thresh_lut.v`、`rtl/fall/fall_detect.v` 和 `tools/fall_model.py`（三者必須一致，見 `docs/TUNING.md`）。
+之後實測改了數值，也要回頭更新 Excel，或在 Excel 標註「已過時」。
+
+> **2026-12-02 已整合**（member-b 提出，見 `LUT_INTEGRATION_REQUEST.md`）：採用 2.3 的 (a) 方案，1 g = 256，
+> 門檻 = round(g × 256)²；查表數值放進 `fall_thresh_lut.v`；最短失重時間改成 `fall_detect` 的輸入 `ff_min_i`；
+> 模式編號**沿用現有的** 0 成人、1 老人、2 運動（下面 2.2 #2–#4 已處理）。#5–#7 仍待實測決定。
 
 ## 1. 查表內容摘要
 

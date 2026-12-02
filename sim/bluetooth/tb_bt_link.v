@@ -6,6 +6,7 @@
 //             2. out-of-range height (H999), unknown letters, a broken
 //                height entry (H1x) are ignored
 //             3. a byte with a bad stop bit is dropped
+//             3a. '?' gives exactly one query_o pulse and changes nothing
 //             4. two requests at once are sent one after the other, each
 //                followed by CR LF: "FALL" then "TEMP HIGH"
 // Run time  : finishes by itself in under 100 us.
@@ -23,14 +24,14 @@ module tb_bt_link;
     wire       rx_valid;
     wire [1:0] mode;
     wire [7:0] height;
-    wire       cfg_update;
+    wire       cfg_update, query;
 
     reg  [7:0] req = 8'd0;
     wire       fpga_tx, msg_busy;
     wire [7:0] phone_rx_data;
     wire       phone_rx_valid;
 
-    integer errors = 0, updates = 0, n_rx = 0, i;
+    integer errors = 0, updates = 0, queries = 0, n_rx = 0, i;
     reg [8*32-1:0] got = 0;          // text received by the "phone"
 
     bt_uart_rx #(.CLKS_PER_BIT(CPB)) u_rx (
@@ -40,10 +41,11 @@ module tb_bt_link;
     bt_cmd_parser u_parser (
         .clk_i (clk_i), .rst_n_i (rst_n_i),
         .rx_data_i (rx_data), .rx_valid_i (rx_valid),
-        .mode_o (mode), .height_o (height), .cfg_update_o (cfg_update)
+        .mode_o (mode), .height_o (height), .cfg_update_o (cfg_update),
+        .query_o (query)
     );
     bt_msg_tx #(.CLKS_PER_BIT(CPB)) u_msg (
-        .clk_i (clk_i), .rst_n_i (rst_n_i), .req_i (req),
+        .clk_i (clk_i), .rst_n_i (rst_n_i), .req_i (req), .hold_i (1'b0),
         .tx_o (fpga_tx), .busy_o (msg_busy)
     );
     // the "phone" side receiver
@@ -56,6 +58,7 @@ module tb_bt_link;
 
     always @(posedge clk_i) begin
         if (cfg_update) updates = updates + 1;
+        if (query)      queries = queries + 1;
         if (phone_rx_valid) begin
             got  = {got[8*31-1:0], phone_rx_data};
             n_rx = n_rx + 1;
@@ -101,7 +104,11 @@ module tb_bt_link;
         send_byte(8'h0D, 1); send_byte(8'h0A, 1);       expect_cfg(2'd1, 8'd165, 2, "h165");
         send_byte("H", 1); send_byte("9", 1); send_byte("9", 1); send_byte("9", 1);
                                                         expect_cfg(2'd1, 8'd165, 2, "H999");
-        send_byte("x", 1); send_byte("?", 1);           expect_cfg(2'd1, 8'd165, 2, "unknown");
+        send_byte("x", 1); send_byte("?", 1);           expect_cfg(2'd1, 8'd165, 2, "x and ?");
+        if (queries != 1) begin
+            errors = errors + 1;
+            $display("TB ERROR: '?' gave %0d query pulses, expected 1", queries);
+        end
         send_byte("H", 1); send_byte("1", 1); send_byte("x", 1); send_byte("8", 1); send_byte("0", 1);
                                                         expect_cfg(2'd1, 8'd165, 2, "H1x80");
         send_byte("S", 0);                              expect_cfg(2'd1, 8'd165, 2, "bad stop");
