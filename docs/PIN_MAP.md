@@ -13,7 +13,7 @@
 | 板上 | LED0–3 | R14, P14, N16, M14 | — | 主專案 |
 | 板上 | RGB LD4 r/g/b | N15, G17, L15 | — | 主專案 |
 | 板上 | RGB LD5 r/g/b | M15, L14, G14 | — | 主專案用 b；OLED 測試用全部 |
-| Pmod A 上排 pin 1–4 | ~~PmodACL2 (SPI)~~ | cs_n Y18, mosi Y19, miso Y16, sclk Y17 | Pmod pin 5/6 (3.3 V) | **2026-11-30 決定由 GY-521 取代**；`acl2.xdc` 仍在，整合 GY-521 時移除，這 4 腳屆時釋出 |
+| Pmod A 上排 pin 1–4 | ~~PmodACL2 (SPI)~~ | cs_n Y18, mosi Y19, miso Y16, sclk Y17 | Pmod pin 5/6 (3.3 V) | **2026-11-30 決定由 GY-521 取代**；2026-12-02 已整合，`acl2.xdc` 已刪除，這 4 腳已釋出 |
 | Pmod A 下排 pin 9–10 | 藍牙模組 UART | tx W18, rx W19 (PULLUP) | Pmod pin 11/12 (3.3 V) | 主專案 `bt.xdc` |
 | Pmod B 上排 pin 3–4 | Pmod TMP3 (I2C 0x48) | scl T11, sda T10 (PULLUP) | Pmod pin 5/6 (3.3 V) | 主專案 `tmp3.xdc` |
 | Arduino 數位 AR8–AR13 | 1602A LCD (4-bit) | RS V17, E V18, D4 T16, D5 R17, D6 P18, D7 N17 | **5 V**；RW 接 GND；V0 串 5.6 kΩ 到 GND | `hw_tests/lcd1602`，已實測 |
