@@ -18,7 +18,7 @@ Output: <folder>/_report/
             scatter.png       min vs max magnitude of all trials
 
 Only the Python standard library is required; matplotlib is optional.
-1 g = 250 LSB, 100 samples per second (see tools/fall_model.py).
+1 g = 256 LSB (GY-521), 100 samples per second (see tools/fall_model.py).
 """
 import argparse
 import csv
@@ -187,7 +187,7 @@ def main():
     out_dir = os.path.join(args.folder, "_report")
     os.makedirs(os.path.join(out_dir, "plots"), exist_ok=True)
 
-    lft_sq, uft_sq, window = fm.param_lut(MODES[args.mode], args.height)
+    lft_sq, uft_sq, ff_min, window = fm.param_lut(MODES[args.mode], args.height)
     trials, skipped = [], []
     for name in files:
         path = os.path.join(args.folder, name)
@@ -200,7 +200,8 @@ def main():
         t = {"file": name, "action": action, "person": person, "number": number,
              "is_fall": action.lower().startswith("fall"), "_samples": samples}
         t.update(features(samples))
-        hits = fm.run(samples, lft_sq=lft_sq, uft_sq=uft_sq, window=window, posture_en=args.posture)
+        hits = fm.run(samples, lft_sq=lft_sq, uft_sq=uft_sq, window=window,
+                      ff_min_samples=ff_min, posture_en=args.posture)
         t["detected"] = int(bool(hits))
         t["detect_time_s"] = hits[0] / HZ if hits else float("nan")
         trials.append(t)
@@ -223,8 +224,8 @@ def main():
         len(trials), sum(t["is_fall"] for t in trials), sum(not t["is_fall"] for t in trials), args.folder))
     L.append("Detector settings: mode=%s height=%d cm posture check=%s" % (
         args.mode, args.height, "on" if args.posture else "off"))
-    L.append("  free-fall threshold %.2f g, impact threshold %.2f g, window %d ms" % (
-        math.sqrt(lft_sq) / G, math.sqrt(uft_sq) / G, window * 1000 // HZ))
+    L.append("  free-fall threshold %.2f g, impact threshold %.2f g, shortest free fall %d ms, window %d ms" % (
+        math.sqrt(lft_sq) / G, math.sqrt(uft_sq) / G, ff_min * 1000 // HZ, window * 1000 // HZ))
     L.append("")
     L.append("== Per action ==")
     for action in sorted({t["action"] for t in trials}):
@@ -263,7 +264,7 @@ def main():
         for lo in lfts:
             def det(t, lo=lo, u=u):
                 return bool(fm.run(t["_samples"], lft_sq=fm.g_to_sq(lo), uft_sq=fm.g_to_sq(u),
-                                   window=window, posture_en=args.posture))
+                                   window=window, ff_min_samples=ff_min, posture_en=args.posture))
             hit, n_fall, false, n_adl = rates(trials, det)
             sens = 100.0 * hit / n_fall if n_fall else float("nan")
             fa = 100.0 * false / n_adl if n_adl else float("nan")
@@ -275,7 +276,7 @@ def main():
     L.append("")
     L.append("Suggested (highest detection minus false alarms): free-fall %.1f g, impact %.1f g "
              "-> detected %s%%, false alarms %s%%" % (best[1], best[2], fmt(best[3], 0), fmt(best[4], 0)))
-    L.append("  squared values for rtl/fall/fall_param_lut.v: LFT = %d, UFT = %d" % (
+    L.append("  squared values for rtl/fall/fall_thresh_lut.v: LFT = %d, UFT = %d" % (
         fm.g_to_sq(best[1]), fm.g_to_sq(best[2])))
     L.append("  Treat this as a starting point: with few trials several pairs tie.")
     if skipped:
