@@ -7,8 +7,8 @@
 # Usage:
 #     source D:/FPGA/FPGA-G6-FINAL/scripts/capture.tcl
 #     cap_connect                    ;# once per session: connect + program
-#     cap fall_front A 01            ;# record 10 s -> data/trials/fall_front_A_01.csv
-#     cap adl_walk B 03 20           ;# record 20 s
+#     cap fall_front A 01            ;# record 20 s -> data/trials/fall_front_A_01.csv
+#     cap adl_walk B 03 40           ;# record 40 s
 #     cap_status                     ;# show what the board reports right now
 #
 # cap <action> <person> <number> [seconds]
@@ -16,9 +16,14 @@
 #              adl_stand ... (names starting with "fall" count as falls)
 #     person : one letter or short name, no underscore
 #     number : trial number, e.g. 01
-#     seconds: 10 (default), 20, 40 or 80. Rounded up to the next size the
+#     seconds: 20 (default), 10, 40 or 80. Rounded up to the next size the
 #              ILA supports (1024 / 2048 / 4096 / 8192 samples at 100 Hz).
 # An existing file is never overwritten; pick the next number instead.
+#
+# Sensor: GY-521 (MPU-6050) since 2026-12-02. x/y/z in the CSV are scaled to
+# 256 LSB/g (see rtl/accel/acl_gy521.v); tools/ assume 250 LSB/g (2.4 % off).
+# Bitstream: build/guardian/ (scripts/build.tcl) is preferred; the Vivado
+# project output vivado_prj/guardian.runs/impl_1 is the fallback.
 #
 # NOTE: written without access to a board. The ILA property names follow the
 # Vivado 2019.2 documentation; if a command fails, send the red message to
@@ -27,15 +32,18 @@
 
 set cap_script_dir [file dirname [file normalize [info script]]]
 set cap_repo_root  [file dirname $cap_script_dir]
-set cap_impl_dir   [file join $cap_repo_root vivado_prj guardian.runs impl_1]
+set cap_impl_dir   [file join $cap_repo_root build guardian]
+if {![file exists [file join $cap_impl_dir guardian_top.bit]]} {
+    set cap_impl_dir [file join $cap_repo_root vivado_prj guardian.runs impl_1]
+}
 set cap_out_dir    [file join $cap_repo_root data trials]
 
 proc cap_connect {} {
     global cap_impl_dir
     set bit [file join $cap_impl_dir guardian_top.bit]
     set ltx [file join $cap_impl_dir guardian_top.ltx]
-    if {![file exists $bit]} { error "Bitstream not found: $bit\nRun Generate Bitstream first." }
-    if {![file exists $ltx]} { error "Probes file not found: $ltx\nRun Generate Bitstream first." }
+    if {![file exists $bit]} { error "Bitstream not found: $bit\nRun scripts/build.tcl (or Generate Bitstream) first." }
+    if {![file exists $ltx]} { error "Probes file not found: $ltx\nRun scripts/build.tcl (or Generate Bitstream) first." }
 
     catch {open_hw_manager}
     if {[llength [get_hw_servers -quiet]] == 0} { connect_hw_server }
@@ -63,7 +71,7 @@ proc cap_ila {} {
     return [lindex $ilas 0]
 }
 
-proc cap {action person number {seconds 10}} {
+proc cap {action person number {seconds 20}} {
     global cap_out_dir
     set ila [cap_ila]
     file mkdir $cap_out_dir
@@ -80,11 +88,15 @@ proc cap {action person number {seconds 10}} {
     set_property CONTROL.CAPTURE_MODE BASIC $ila
     set_property CONTROL.DATA_DEPTH $depth $ila
     set_property CONTROL.TRIGGER_POSITION 0 $ila
-    # store a point only when a new acceleration sample arrives
-    set_property CAPTURE_COMPARE_VALUE eq1'b1 [get_hw_probes *accel_valid* -of_objects $ila]
+    # store a point only when a new acceleration sample arrives, and trigger
+    # on the first one. (Tested 2026-12-02: "run_hw_ila -trigger_now" ignores
+    # the capture condition and stores every 125 MHz clock = 8 us of data.)
+    set pv [get_hw_probes accel_valid -of_objects $ila]
+    set_property TRIGGER_COMPARE_VALUE eq1'b1 $pv
+    set_property CAPTURE_COMPARE_VALUE eq1'b1 $pv
 
     puts "CAPTURE: recording $real_s s -> [file tail $csv]   >>> DO THE ACTION NOW <<<"
-    run_hw_ila -trigger_now $ila
+    run_hw_ila $ila
     # timeout is in minutes; allow twice the expected time plus one minute
     wait_on_hw_ila -timeout [expr {int($real_s * 2 / 60) + 1}] $ila
     set data [upload_hw_ila_data $ila]
