@@ -34,6 +34,7 @@ module tb_lcd_buzzer;
     reg signed [8:0] tx2 = 9'sd67;     // 33.5 C
     reg        tok   = 1'b1;
     reg [2:0]  tz    = 3'd2;
+    reg        sshow = 1'b0;
 
     // peak meter inputs
     reg        mv    = 1'b0;
@@ -57,7 +58,7 @@ module tb_lcd_buzzer;
         .accel_x_i(ax), .accel_y_i(ay), .accel_z_i(az), .accel_ok_i(ok),
         .sys_state_i(st), .ask_left_i(left), .alarm_sos_i(sos),
         .peak_i(peak), .thr_i(thr), .mode_i(mode), .height_i(h), .mute_i(mute), .resync_i(rsync),
-        .temp_x2_i(tx2), .temp_ok_i(tok), .temp_zone_i(tz),
+        .temp_x2_i(tx2), .temp_ok_i(tok), .temp_zone_i(tz), .set_show_i(sshow),
         .lcd_rs_o(rs), .lcd_e_o(e), .lcd_d_o(d)
     );
 
@@ -202,6 +203,10 @@ module tb_lcd_buzzer;
         frames(2);
         expect_screen("X+0.51 Y-0.03 MU", "Z-0.93 E NO TMP3");
         tok = 1'b1; tx2 = 9'sd67; tz = 3'd2;
+        sshow = 1'b1;
+        frames(2);
+        expect_screen("SET E 158cm     ", "Z-0.93 E   33.5C");
+        sshow = 1'b0;
         ok = 1'b0; mute = 1'b0; ax = 16'sd3000; ay = 16'sd0;
         frames(2);
         expect_screen("NO GY521        ", "Z-0.93 E   33.5C");

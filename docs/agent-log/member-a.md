@@ -28,3 +28,10 @@
 - ILA 一筆真實跌倒：撞擊 4.5 g，但失重最低只到約 0.7 g、低於 0.6 g 只有 30 ms → 正式成人門檻（< 0.6 g 持續 90 ms）抓不到；門檻待多錄資料後重訂
 - 沒做完 / 下一步：蜂鳴器仍不響（硬體）；fall_thresh_lut 的失重門檻依實測重訂；藍牙 Hnnn 指令會把模式改回藍牙最後指定的模式
 - 給其他人的訊息或問題：按鈕功能變了（BTN3 要按住 3 秒才重置）；Pull 後在 Vivado 重跑 scripts/create_project.tcl
+
+## 2026-12-06（晚）  李緒威 / Claude Code
+- 做了什麼：藍牙 Hnnn 設身高時不再改變模式（bt_cmd_parser 新增 mode_set_o，只在 A/E/S 脈衝）；設定模式或身高後 LCD 第 1 行顯示 `SET A 175cm` 3 秒；新增 tools/check_trials.py（ILA 錄的跌倒資料用 fall_model 重跑，比對目前查表、SW1 低門檻與候選門檻）；新增 acl_mpu6050_6axis 六軸讀取（尚未接進 top）
+- 改了哪些檔：rtl/bluetooth/bt_cmd_parser.v、rtl/top/guardian_top.v、rtl/lcd/lcd_status_screen.v、sim/bluetooth/tb_bt_link.v、sim/lcd/tb_lcd_buzzer.v、tools/check_trials.py、rtl/accel/acl_mpu6050_6axis.v、sim/accel/tb_acl_mpu6050_6axis.v、README 與手冊 02
+- 驗證：tb_lcd_buzzer、tb_bt_link、tb_acl_mpu6050_6axis PASS；build PASS WNS +0.703 ns（guardian_btheight_1206.bit 已上板使用）；check.tcl PASS
+- 沒做完 / 下一步：A 模式 185 cm 真實跌倒多次未觸發，查表失重條件太嚴；錄 5 筆跌倒 + 5 筆日常動作後重訂 fall_thresh_lut（同步 fall_model.py）；蜂鳴器硬體仍未解決
+- 給其他人的訊息或問題：Pull 後在 Vivado 重跑 scripts/create_project.tcl
