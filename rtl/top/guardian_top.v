@@ -21,8 +21,9 @@
 //              hold 2 s = LCD full re-init and clear (garbage after a loose wire)
 //   btn_i[3] : short press = elderly mode (sensitive thresholds, LCD "E");
 //              hold 3 s = reset
-//   The Bluetooth commands A/E/S/Hnnn still work as well; the last command
-//   (button or Bluetooth) wins.
+//   Bluetooth: A/E/S set the mode as well (the last mode command, button or
+//   Bluetooth, wins); Hnnn sets the height (100..220 cm) without touching
+//   the mode. After any setting the LCD shows "SET A 175cm" for 3 s.
 //   sw_i[0]  : 1 = use the built-in test data instead of the sensor
 //   sw_i[1]  : 1 = EASY TEST thresholds (free fall < 0.8 g for 30 ms, impact
 //              > 1.8 g within 1 s) to try the LCD / buzzer / Bluetooth by
@@ -172,6 +173,7 @@ module guardian_top (
     wire [1:0] bt_mode;
     wire [7:0] user_height;
     wire       cfg_update;
+    wire       bt_mode_set;                     // A / E / S received
     wire       cfg_query;                       // '?' received
 
     bt_uart_rx #(.CLKS_PER_BIT(UART_CLKS_PER_BIT)) u_bt_rx (
@@ -190,6 +192,7 @@ module guardian_top (
         .mode_o       (bt_mode),
         .height_o     (user_height),
         .cfg_update_o (cfg_update),
+        .mode_set_o   (bt_mode_set),
         .query_o      (cfg_query)
     );
 
@@ -219,8 +222,21 @@ module guardian_top (
         if (!rst_n)              user_mode <= 2'd0;
         else if (mode_adult_btn) user_mode <= 2'd0;
         else if (mode_elder_btn) user_mode <= 2'd1;
-        else if (cfg_update)     user_mode <= bt_mode;
+        else if (bt_mode_set)    user_mode <= bt_mode;
     end
+
+    // LCD "SET" screen for SET_SHOW_CYC after a mode or height change
+    localparam SET_SHOW_CYC = 3 * CLK_HZ;
+    reg [28:0] set_show_cnt = 29'd0;
+    always @(posedge sysclk_i) begin
+        if (!rst_n)
+            set_show_cnt <= 29'd0;
+        else if (cfg_update || mode_adult_btn || mode_elder_btn)
+            set_show_cnt <= SET_SHOW_CYC;
+        else if (set_show_cnt != 29'd0)
+            set_show_cnt <= set_show_cnt - 29'd1;
+    end
+    wire set_show = (set_show_cnt != 29'd0);
 
     // ---- Fall detection -------------------------------------------------------
     wire [23:0] lft_sq, uft_sq, mag_sq;
@@ -438,6 +454,7 @@ module guardian_top (
         .temp_x2_i   (temp_x2),
         .temp_ok_i   (temp_valid),
         .temp_zone_i (temp_zone),
+        .set_show_i  (set_show),
         .lcd_rs_o    (lcd_rs_o),
         .lcd_e_o     (lcd_e_o),
         .lcd_d_o     (lcd_d_o)

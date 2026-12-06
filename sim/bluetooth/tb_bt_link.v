@@ -24,7 +24,8 @@ module tb_bt_link;
     wire       rx_valid;
     wire [1:0] mode;
     wire [7:0] height;
-    wire       cfg_update, query;
+    wire       cfg_update, query, mode_set;
+    integer    mode_sets = 0;
 
     reg  [7:0] req = 8'd0;
     wire       fpga_tx, msg_busy;
@@ -42,7 +43,7 @@ module tb_bt_link;
         .clk_i (clk_i), .rst_n_i (rst_n_i),
         .rx_data_i (rx_data), .rx_valid_i (rx_valid),
         .mode_o (mode), .height_o (height), .cfg_update_o (cfg_update),
-        .query_o (query)
+        .mode_set_o (mode_set), .query_o (query)
     );
     bt_msg_tx #(.CLKS_PER_BIT(CPB)) u_msg (
         .clk_i (clk_i), .rst_n_i (rst_n_i), .req_i (req), .hold_i (1'b0),
@@ -58,6 +59,7 @@ module tb_bt_link;
 
     always @(posedge clk_i) begin
         if (cfg_update) updates = updates + 1;
+        if (mode_set)   mode_sets = mode_sets + 1;
         if (query)      queries = queries + 1;
         if (phone_rx_valid) begin
             got  = {got[8*31-1:0], phone_rx_data};
@@ -116,6 +118,10 @@ module tb_bt_link;
         send_byte("a", 1);                              expect_cfg(2'd0, 8'd165, 4, "a");
         send_byte("H", 1); send_byte("1", 1); send_byte("8", 1); send_byte("2", 1);
                                                         expect_cfg(2'd0, 8'd182, 5, "H182");
+        if (mode_sets != 3) begin                      // E, S, a; never on H
+            errors = errors + 1;
+            $display("TB ERROR: %0d mode_set pulses, expected 3", mode_sets);
+        end
 
         // two messages requested in the same cycle
         @(posedge clk_i); req <= 8'b0000_1001;

@@ -8,7 +8,8 @@
 //            '?'                  -> query_o pulses (bt_cfg_report answers)
 //          Upper and lower case both work. CR, LF and unknown characters are
 //          ignored. cfg_update_o pulses for one cycle when a setting was
-//          accepted.
+//          accepted; mode_set_o pulses only for A / E / S (so a height
+//          command does not overwrite a mode chosen with the board buttons).
 //          To change the command letters, edit the localparams below.
 // Clock  : clk_i (125 MHz system clock).
 // Reset  : rst_n_i, synchronous, active low.
@@ -27,6 +28,7 @@ module bt_cmd_parser #(
     output reg  [1:0] mode_o       = 2'd0,          // 0 adult, 1 elderly, 2 sport
     output reg  [7:0] height_o     = HEIGHT_DEFAULT,
     output reg        cfg_update_o = 1'b0,
+    output reg        mode_set_o   = 1'b0,          // one-cycle pulse on A / E / S
     output reg        query_o      = 1'b0           // one-cycle pulse on '?'
 );
 
@@ -50,11 +52,13 @@ module bt_cmd_parser #(
             mode_o        <= 2'd0;
             height_o      <= HEIGHT_DEFAULT;
             cfg_update_o  <= 1'b0;
+            mode_set_o    <= 1'b0;
             query_o       <= 1'b0;
             digits_left_r <= 2'd0;
             value_r       <= 10'd0;
         end else begin
             cfg_update_o <= 1'b0;
+            mode_set_o   <= 1'b0;
             query_o      <= 1'b0;
             if (rx_valid_i) begin
                 if (digits_left_r != 2'd0 && is_digit) begin
@@ -67,9 +71,9 @@ module bt_cmd_parser #(
                 end else begin
                     digits_left_r <= 2'd0;            // anything else ends a height entry
                     case (ch)
-                        CH_ADULT:   begin mode_o <= 2'd0; cfg_update_o <= 1'b1; end
-                        CH_ELDERLY: begin mode_o <= 2'd1; cfg_update_o <= 1'b1; end
-                        CH_SPORT:   begin mode_o <= 2'd2; cfg_update_o <= 1'b1; end
+                        CH_ADULT:   begin mode_o <= 2'd0; cfg_update_o <= 1'b1; mode_set_o <= 1'b1; end
+                        CH_ELDERLY: begin mode_o <= 2'd1; cfg_update_o <= 1'b1; mode_set_o <= 1'b1; end
+                        CH_SPORT:   begin mode_o <= 2'd2; cfg_update_o <= 1'b1; mode_set_o <= 1'b1; end
                         CH_HEIGHT:  begin digits_left_r <= 2'd3; value_r <= 10'd0; end
                         CH_QUERY:   query_o <= 1'b1;
                         default: ;                    // CR, LF, unknown: ignore
