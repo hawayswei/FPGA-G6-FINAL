@@ -30,6 +30,10 @@ module tb_lcd_buzzer;
     reg [1:0]  mode  = 2'd0;
     reg [7:0]  h     = 8'd170;
     reg        mute  = 1'b0;
+    reg        rsync = 1'b0;
+    reg signed [8:0] tx2 = 9'sd67;     // 33.5 C
+    reg        tok   = 1'b1;
+    reg [2:0]  tz    = 3'd2;
 
     // peak meter inputs
     reg        mv    = 1'b0;
@@ -48,11 +52,12 @@ module tb_lcd_buzzer;
         .state_i(fst), .uft_sq_i(usq), .fall_i(fpls), .peak_o(peak), .thr_o(thr)
     );
 
-    lcd_status_screen #(.LCD_PWR(100), .LCD_INIT(40), .LCD_WAIT(20), .LCD_PHASE(2)) u_scr (
+    lcd_status_screen #(.LCD_PWR(100), .LCD_INIT(40), .LCD_WAIT(20), .LCD_PHASE(2), .XYZ_DIV(1)) u_scr (
         .clk_i(clk), .rst_n_i(rst_n),
         .accel_x_i(ax), .accel_y_i(ay), .accel_z_i(az), .accel_ok_i(ok),
         .sys_state_i(st), .ask_left_i(left), .alarm_sos_i(sos),
-        .peak_i(peak), .thr_i(thr), .mode_i(mode), .height_i(h), .mute_i(mute),
+        .peak_i(peak), .thr_i(thr), .mode_i(mode), .height_i(h), .mute_i(mute), .resync_i(rsync),
+        .temp_x2_i(tx2), .temp_ok_i(tok), .temp_zone_i(tz),
         .lcd_rs_o(rs), .lcd_e_o(e), .lcd_d_o(d)
     );
 
@@ -112,6 +117,8 @@ module tb_lcd_buzzer;
 
     // ---------------- helpers ----------------
     integer errors = 0;
+    integer inits = 0;                  // sync sequences sent (idx 0)
+    always @(posedge clk) if (u_scr.lstart && u_scr.lidx == 6'd0) inits = inits + 1;
 
     // wait for two complete screen refreshes (start of line 1 address cmd)
     task frames;
@@ -122,7 +129,7 @@ module tb_lcd_buzzer;
                 @(posedge clk);
                 wait (u_scr.lidx == 6'd8 && u_scr.lstate == 2'd1);
                 @(posedge clk);
-                wait (u_scr.lidx == 6'd0 && u_scr.lstate == 2'd1);
+                wait (u_scr.lidx == 6'd41 && u_scr.ldrv_done);
             end
         end
     endtask
@@ -181,13 +188,23 @@ module tb_lcd_buzzer;
 
         // ---- normal screen --------------------------------------------------
         frames(2);
-        expect_screen("X+0.51 Y-0.03   ", "Z-0.93  A 170cm ");
+        expect_screen("X+0.51 Y-0.03   ", "Z-0.93 A   33.5C");
         mode = 2'd1; h = 8'd158; mute = 1'b1;
         frames(2);
-        expect_screen("X+0.51 Y-0.03 MU", "Z-0.93  E 158cm ");
+        expect_screen("X+0.51 Y-0.03 MU", "Z-0.93 E   33.5C");
+        tx2 = 9'sd77; tz = 3'd4;           // 38.5 C, high zone
+        frames(2);
+        expect_screen("X+0.51 Y-0.03 MU", "Z-0.93 E HI38.5C");
+        tx2 = 9'sd58; tz = 3'd0;           // 29.0 C, low zone
+        frames(2);
+        expect_screen("X+0.51 Y-0.03 MU", "Z-0.93 E LO29.0C");
+        tok = 1'b0;
+        frames(2);
+        expect_screen("X+0.51 Y-0.03 MU", "Z-0.93 E NO TMP3");
+        tok = 1'b1; tx2 = 9'sd67; tz = 3'd2;
         ok = 1'b0; mute = 1'b0; ax = 16'sd3000; ay = 16'sd0;
         frames(2);
-        expect_screen("X+9.99 Y+0.00   ", "Z-0.93  NO GY521");
+        expect_screen("NO GY521        ", "Z-0.93 E   33.5C");
         ok = 1'b1; mode = 2'd0; h = 8'd170; ax = 16'sd131; ay = -16'sd8;
 
         // ---- peak meter: a fall with peak 821 LSB (3.20 g) ------------------
@@ -229,6 +246,7 @@ module tb_lcd_buzzer;
         frames(2);
         expect_screen("ARE YOU OK?  09s", "PK3.20g TH3.00g ");
         mute = 1'b1;
+        repeat (2) @(posedge clk);         // 1-clock mute register in buz_alarm
         count_sig(2000);
         if (hi_cnt != 0) begin errors = errors + 1; $display("FAIL: muted buzzer high %0d clocks", hi_cnt); end
         else $display("ok  : muted buzzer silent");
@@ -251,8 +269,19 @@ module tb_lcd_buzzer;
         if (mode8 || !have_hi) begin
             errors = errors + 1; $display("FAIL: extra E pulse did not desync the model");
         end else $display("ok  : model desynchronized by the extra E pulse");
+        frames(2);
+        if (row(0) == "ALARM: FALL!    ")
+            $display("note: screen still correct without resync (desync landed harmlessly)");
+        else
+            $display("ok  : screen garbled after desync, no automatic resync");
+        @(posedge clk) rsync = 1'b1;          // BTN2 pulse
+        @(posedge clk) rsync = 1'b0;
         frames(3);
         expect_screen("ALARM: FALL!    ", "PK3.20g TH3.00g ");
+        // the init sequence must not repeat without a request
+        wait (u_scr.lidx == 6'd8 && u_scr.lstate == 2'd1);
+        frames(2);
+        if (u_scr.sync_req) begin errors = errors + 1; $display("FAIL: sync_req stuck"); end
 
         // ---- ALARM (SOS) and back to normal --------------------------------
         sos = 1'b1;
@@ -264,8 +293,11 @@ module tb_lcd_buzzer;
         if (hi_cnt != 0) begin errors = errors + 1; $display("FAIL: buzzer on in normal state"); end
         else $display("ok  : buzzer silent in normal state");
         frames(2);
-        expect_screen("X+0.51 Y-0.03   ", "Z-0.93  A 170cm ");
+        expect_screen("X+0.51 Y-0.03   ", "Z-0.93 A   33.5C");
 
+        if (inits != 2) begin
+            errors = errors + 1; $display("FAIL: %0d init sequences, expected 2 (power-up + BTN2)", inits);
+        end else $display("ok  : init sequence only at power-up and on BTN2");
         if (errors == 0) $display("TB PASS");
         else             $display("TB FAIL (%0d errors)", errors);
         $finish;
