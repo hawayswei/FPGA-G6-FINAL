@@ -9,6 +9,8 @@
 //                      "Z-0.94 A   33.5C"      mode A/E/S and body temperature:
 //                                              "HI38.5C" (zone >= 3), "LO29.0C"
 //                                              (zone 0) or "NO TMP3" without sensor
+//            set_show_i = 1 (normal state only), line 1 becomes
+//                      "SET A 175cm     "      mode and height just chosen
 //            ASK     : "ARE YOU OK?  09s"      seconds left to press BTN0
 //                      "PK3.21g TH3.00g "      peak |a| of the fall and the
 //                                              impact threshold in use
@@ -53,6 +55,7 @@ module lcd_status_screen #(
     input  wire signed [8:0]  temp_x2_i,   // temperature, 0.5 C units
     input  wire               temp_ok_i,   // TMP3 answers
     input  wire [2:0]         temp_zone_i, // tmp_zone: 0 low, 1-2 normal, 3-4 high
+    input  wire               set_show_i,  // 1 = show "SET <mode> <height>cm" on line 1
     output wire               lcd_rs_o,
     output wire               lcd_e_o,
     output wire [3:0]         lcd_d_o
@@ -112,6 +115,7 @@ module lcd_status_screen #(
     reg signed [8:0] s_t = 9'sd0;
     reg        s_tok   = 1'b0;
     reg [2:0]  s_tz    = 3'd2;
+    reg        s_set   = 1'b0;
 
     // ---------------- stage 1 ----------------
     reg [11:0] q_x = 12'd0, q_y = 12'd0, q_z = 12'd0, q_pk = 12'd0, q_th = 12'd0;
@@ -170,8 +174,12 @@ module lcd_status_screen #(
                 end
             end
             default: begin
-                line0 <= s_ok ? {"X", g5(q_x), " Y", g5(q_y), s_mute ? " MU" : "   "}
-                              : {"NO GY521     ", s_mute ? " MU" : "   "};
+                if (s_set)
+                    line0 <= {"SET ", mode_c, " ", dig(q_hh), dig(q_ht), dig(q_ho), "cm     "};
+                else if (s_ok)
+                    line0 <= {"X", g5(q_x), " Y", g5(q_y), s_mute ? " MU" : "   "};
+                else
+                    line0 <= {"NO GY521     ", s_mute ? " MU" : "   "};
                 line1 <= {"Z", g5(q_z), " ", mode_c, " ", t_field};
             end
         endcase
@@ -272,6 +280,7 @@ module lcd_status_screen #(
                         s_t     <= temp_x2_i;
                         s_tok   <= temp_ok_i;
                         s_tz    <= temp_zone_i;
+                        s_set   <= set_show_i;
                     end
                     lstart <= 1'b1;
                     lstate <= L_BUSY;
