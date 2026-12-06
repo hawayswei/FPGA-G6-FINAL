@@ -10,15 +10,24 @@
 //          (P15/P16), replacing the Pmod ACL2 since 2026-11-30. Values are
 //          scaled to 256 LSB/g in acl_gy521 (old ADXL362 scale: ~250 LSB/g).
 // Clock  : sysclk_i = 125 MHz (PYNQ-Z2 pin H16). All logic uses this clock.
-// Reset  : synchronous, active-low rst_n from button btn_i[3].
+// Reset  : synchronous, active-low rst_n: after configuration and while
+//          btn_i[3] is held longer than RESET_HOLD_CYC (3 s).
 //
 // Controls
 //   btn_i[0] : user button. ASK: short press = I am OK (cancel).
 //              ALARM: short press = clear. Any time: hold 2 s = manual SOS.
 //   btn_i[1] : short press = buzzer mute on/off (LCD shows "MU" while muted)
-//   btn_i[3] : reset
+//   btn_i[2] : short press = adult mode (normal thresholds, LCD "A");
+//              hold 2 s = LCD full re-init and clear (garbage after a loose wire)
+//   btn_i[3] : short press = elderly mode (sensitive thresholds, LCD "E");
+//              hold 3 s = reset
+//   The Bluetooth commands A/E/S/Hnnn still work as well; the last command
+//   (button or Bluetooth) wins.
 //   sw_i[0]  : 1 = use the built-in test data instead of the sensor
-//   sw_i[1]  : 1 = fall detector also requires a posture change
+//   sw_i[1]  : 1 = EASY TEST thresholds (free fall < 0.8 g for 30 ms, impact
+//              > 1.8 g within 1 s) to try the LCD / buzzer / Bluetooth by
+//              hand; 0 = normal LUT thresholds. The posture check is off
+//              (was sw_i[1] before 2026-12-06).
 // Indicators
 //   led_o[0] : heartbeat, about 1 Hz
 //   led_o[1] : acceleration source OK (GY-521 answers and data is live, or
@@ -69,6 +78,7 @@ module guardian_top (
     localparam REPEAT_SECONDS  = 5;            // alert repeat period in ALARM
     localparam LONG_PRESS_CYC  = 2 * CLK_HZ;   // hold time for manual SOS
     localparam UART_CLKS_PER_BIT = 13021;      // 9600 baud
+    localparam RESET_HOLD_CYC  = 3 * CLK_HZ;   // BTN3 hold time for reset
 
     // ---- Reset, heartbeat, switches -----------------------------------------
     wire rst_n;
@@ -76,9 +86,26 @@ module guardian_top (
     reg  [1:0] sw_s1_r = 2'b00, sw_s2_r = 2'b00;
     reg  [24:0] blink_cnt_r = 25'd0;           // bit 24 toggles at about 3.7 Hz
 
+    // BTN3 held for RESET_HOLD_CYC -> reset (a short press selects elderly
+    // mode). This counter has no reset of its own on purpose.
+    reg [1:0]  rst_btn_s_r  = 2'b00;
+    reg [28:0] rst_hold_cnt = 29'd0;
+    reg        rst_hold_r   = 1'b0;
+    always @(posedge sysclk_i) begin
+        rst_btn_s_r <= {rst_btn_s_r[0], btn_i[3]};
+        if (!rst_btn_s_r[1]) begin
+            rst_hold_cnt <= 29'd0;
+            rst_hold_r   <= 1'b0;
+        end else if (rst_hold_cnt == RESET_HOLD_CYC - 1) begin
+            rst_hold_r   <= 1'b1;
+        end else begin
+            rst_hold_cnt <= rst_hold_cnt + 29'd1;
+        end
+    end
+
     ctrl_reset_sync u_reset_sync (
         .clk_i     (sysclk_i),
-        .rst_btn_i (btn_i[3]),
+        .rst_btn_i (rst_hold_r),
         .rst_n_o   (rst_n)
     );
 
@@ -94,7 +121,8 @@ module guardian_top (
         blink_cnt_r <= blink_cnt_r + 25'd1;
     end
     wire use_test_data = sw_s2_r[0];
-    wire posture_en    = sw_s2_r[1];
+    wire easy_thr      = sw_s2_r[1];
+    wire posture_en    = 1'b0;
 
     // ---- Acceleration source ------------------------------------------------
     wire signed [15:0] sen_x, sen_y, sen_z, tst_x, tst_y, tst_z;
@@ -141,7 +169,7 @@ module guardian_top (
     // ---- Bluetooth: commands in ---------------------------------------------
     wire [7:0] bt_rx_data;
     wire       bt_rx_valid;
-    wire [1:0] user_mode;
+    wire [1:0] bt_mode;
     wire [7:0] user_height;
     wire       cfg_update;
     wire       cfg_query;                       // '?' received
@@ -159,16 +187,60 @@ module guardian_top (
         .rst_n_i      (rst_n),
         .rx_data_i    (bt_rx_data),
         .rx_valid_i   (bt_rx_valid),
-        .mode_o       (user_mode),
+        .mode_o       (bt_mode),
         .height_o     (user_height),
         .cfg_update_o (cfg_update),
         .query_o      (cfg_query)
     );
 
+    // ---- User mode: BTN2 = adult, BTN3 = elderly, or Bluetooth A/E/S ---------
+    wire       mode_adult_btn, mode_elder_btn, lcd_resync;
+    reg  [1:0] user_mode = 2'd0;
+
+    ctrl_button #(.LONG_CYCLES(LONG_PRESS_CYC)) u_btn2 (
+        .clk_i   (sysclk_i),
+        .rst_n_i (rst_n),
+        .btn_i   (btn_i[2]),
+        .short_o (mode_adult_btn),
+        .long_o  (lcd_resync),                  // hold 2 s: LCD re-init
+        .held_o  ()
+    );
+
+    ctrl_button #(.LONG_CYCLES(LONG_PRESS_CYC)) u_btn3 (
+        .clk_i   (sysclk_i),
+        .rst_n_i (rst_n),
+        .btn_i   (btn_i[3]),
+        .short_o (mode_elder_btn),
+        .long_o  (),                            // hold 3 s: reset (above)
+        .held_o  ()
+    );
+
+    always @(posedge sysclk_i) begin
+        if (!rst_n)              user_mode <= 2'd0;
+        else if (mode_adult_btn) user_mode <= 2'd0;
+        else if (mode_elder_btn) user_mode <= 2'd1;
+        else if (cfg_update)     user_mode <= bt_mode;
+    end
+
     // ---- Fall detection -------------------------------------------------------
     wire [23:0] lft_sq, uft_sq, mag_sq;
     wire [7:0]  fall_window, fall_ff_min;
     wire [8:0]  lft_cg, uft_cg;                 // thresholds in 0.01 g (report only)
+    wire [23:0] lut_lft_sq, lut_uft_sq;
+    wire [7:0]  lut_window, lut_ff_min;
+    wire [8:0]  lut_lft_cg, lut_uft_cg;
+
+    // sw1 = easy test thresholds (hand tests of the alarm chain only)
+    localparam [23:0] EASY_LFT_SQ = 24'd42025;   // (0.8 g * 256)^2 = 205^2
+    localparam [23:0] EASY_UFT_SQ = 24'd212521;  // (1.8 g * 256)^2 = 461^2
+    localparam [7:0]  EASY_FF_MIN = 8'd3;        // 30 ms
+    localparam [7:0]  EASY_WINDOW = 8'd100;      // 1 s
+    assign lft_sq      = easy_thr ? EASY_LFT_SQ : lut_lft_sq;
+    assign uft_sq      = easy_thr ? EASY_UFT_SQ : lut_uft_sq;
+    assign fall_ff_min = easy_thr ? EASY_FF_MIN : lut_ff_min;
+    assign fall_window = easy_thr ? EASY_WINDOW : lut_window;
+    assign lft_cg      = easy_thr ? 9'd80  : lut_lft_cg;
+    assign uft_cg      = easy_thr ? 9'd180 : lut_uft_cg;
     wire        fall_pulse, mag_valid;
     wire [2:0]  fall_state;
 
@@ -177,12 +249,12 @@ module guardian_top (
         .rst_n_i  (rst_n),
         .mode_i   (user_mode),
         .height_i (user_height),
-        .lft_sq_o (lft_sq),
-        .uft_sq_o (uft_sq),
-        .ff_min_o (fall_ff_min),
-        .window_o (fall_window),
-        .lft_cg_o (lft_cg),
-        .uft_cg_o (uft_cg),
+        .lft_sq_o (lut_lft_sq),
+        .uft_sq_o (lut_uft_sq),
+        .ff_min_o (lut_ff_min),
+        .window_o (lut_window),
+        .lft_cg_o (lut_lft_cg),
+        .uft_cg_o (lut_uft_cg),
         .band_o   ()
     );
 
@@ -362,6 +434,10 @@ module guardian_top (
         .mode_i      (user_mode),
         .height_i    (user_height),
         .mute_i      (mute_r),
+        .resync_i    (lcd_resync),
+        .temp_x2_i   (temp_x2),
+        .temp_ok_i   (temp_valid),
+        .temp_zone_i (temp_zone),
         .lcd_rs_o    (lcd_rs_o),
         .lcd_e_o     (lcd_e_o),
         .lcd_d_o     (lcd_d_o)
