@@ -257,11 +257,11 @@ CSV 裡的 x、y、z 已換算成 **1 g = 256**（GY-521 原始值 ÷ 16）。�
 | `cap_connect` 說找不到板子 | USB 線要插 PROG UART 孔；板子要開電；關掉其他開著的 Vivado 視窗後重試 |
 | `Bitstream not found` | 先做《上板測試手冊》第 4 節的 Generate Bitstream |
 | `cap` 之後一直沒有 `saved`，等很久 | 資料沒有進來。看板上 LD1 有沒有亮；沒亮是 GY-521 接線問題（先查 VCC 是 3V3、SCL/SDA 沒對調、GY-521 上的 PWR 燈有亮）。SW0 撥到上方可以用假資料確認流程 |
-| LD1 不亮 | 斷電檢查 GY-521 四條線；再按 BTN3 重置。仍不亮就改燒 `hw_tests/gy521_mpu6050` 的測試檔確認模組本身 |
+| LD1 不亮 | 斷電檢查 GY-521 四條線；再按住 BTN3 三秒重置。仍不亮就改燒 `hw_tests/gy521_mpu6050` 的測試檔確認模組本身 |
 | `cap` 出現紅色錯誤，內容有 `property` 或 `hw_probes` | 腳本需要修正。把整段紅字複製給整合者 |
 | 統計程式說 `cannot find x / y / z columns` | 那個 CSV 的格式和預期不同。把該檔案傳給整合者 |
 | 統計程式說 `no .csv files` | 資料夾路徑打錯，或還沒錄過 |
-| 波形是一直線、數值都是 0 | GY-521 沒有離開睡眠狀態（例如中途拔插過）。按一下 BTN3 重置後重錄 |
+| 波形是一直線、數值都是 0 | GY-521 沒有離開睡眠狀態（例如中途拔插過）。按住 BTN3 三秒重置後重錄 |
 | 靜止時合成加速度不是約 1 g（約 256） | 回報整合者（量程設定可能要調整） |
 | 圖沒有產生 | 沒裝 matplotlib：`pip install matplotlib` |
 
