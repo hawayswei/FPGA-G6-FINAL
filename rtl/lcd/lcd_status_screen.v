@@ -4,18 +4,24 @@
 // Purpose: 1602A LCD (4-bit, write-only) screen of the Invisible Guardian.
 //          Screens (16 x 2 characters), chosen from the system FSM state:
 //            normal  : "X+0.51 Y-0.03   "      acceleration in g (1 g = 256);
-//                                              ends in " MU" while the buzzer is muted
-//                      "Z-0.94  A 170cm "      mode A/E/S and height,
-//                                              or "NO GY521" without sensor
+//                                              ends in " MU" while the buzzer is muted;
+//                                              "NO GY521" without sensor
+//                      "Z-0.94 A   33.5C"      mode A/E/S and body temperature:
+//                                              "HI38.5C" (zone >= 3), "LO29.0C"
+//                                              (zone 0) or "NO TMP3" without sensor
 //            ASK     : "ARE YOU OK?  09s"      seconds left to press BTN0
 //                      "PK3.21g TH3.00g "      peak |a| of the fall and the
 //                                              impact threshold in use
 //            ALARM   : "ALARM: FALL!    " + the PK/TH line, or
 //                      "ALARM: SOS!     " / "PRESS BTN0=CLEAR"
-//          Values are captured once per screen refresh (about 9 per second).
-//          Every refresh starts with the 4-bit sync sequence 3,3,3,2 and the
-//          function set, so a desynchronized LCD (garbage after a loose wire)
-//          recovers by itself; the display is cleared only after power-up.
+//          State, countdown, peak and mode are captured once per screen
+//          refresh (about 14 per second); X/Y/Z only every XYZ_DIV-th refresh
+//          so the last digit does not flicker with sensor noise.
+//          The 4-bit sync sequence 3,3,3,2, function set and clear are sent
+//          only after power-up and after a resync_i pulse (BTN2): the sync
+//          nibbles switch the LCD through 8-bit mode and, with D3..D0
+//          unwired, briefly to 1-line mode, which made the screen flicker
+//          when it was repeated on every refresh (2026-12-02 version).
 //          Values >= 10 g are shown as 9.99.
 // Clock  : clk_i 125 MHz
 // Reset  : rst_n_i synchronous, active low
@@ -26,7 +32,8 @@ module lcd_status_screen #(
     parameter LCD_PWR   = 12_500_000,     // 100 ms power-on wait
     parameter LCD_INIT  = 625_000,        // 5 ms after the init / sync steps
     parameter LCD_WAIT  = 250_000,        // 2 ms after each other byte
-    parameter LCD_PHASE = 1250            // 10 us E phases
+    parameter LCD_PHASE = 1250,           // 10 us E phases
+    parameter XYZ_DIV   = 4               // X/Y/Z update every 4th refresh
 ) (
     input  wire               clk_i,
     input  wire               rst_n_i,
@@ -42,6 +49,10 @@ module lcd_status_screen #(
     input  wire [1:0]         mode_i,      // 0 adult, 1 elderly, 2 sport
     input  wire [7:0]         height_i,    // cm
     input  wire               mute_i,      // buzzer muted (shown as "MU")
+    input  wire               resync_i,    // one-clock pulse: full re-init + clear
+    input  wire signed [8:0]  temp_x2_i,   // temperature, 0.5 C units
+    input  wire               temp_ok_i,   // TMP3 answers
+    input  wire [2:0]         temp_zone_i, // tmp_zone: 0 low, 1-2 normal, 3-4 high
     output wire               lcd_rs_o,
     output wire               lcd_e_o,
     output wire [3:0]         lcd_d_o
@@ -98,11 +109,19 @@ module lcd_status_screen #(
     reg [1:0]  s_mode  = 2'd0;
     reg [7:0]  s_h     = 8'd0;
     reg        s_mute  = 1'b0;
+    reg signed [8:0] s_t = 9'sd0;
+    reg        s_tok   = 1'b0;
+    reg [2:0]  s_tz    = 3'd2;
 
     // ---------------- stage 1 ----------------
     reg [11:0] q_x = 12'd0, q_y = 12'd0, q_z = 12'd0, q_pk = 12'd0, q_th = 12'd0;
     reg [3:0]  q_lt = 4'd0, q_lo = 4'd0;              // seconds left, 2 digits
     reg [3:0]  q_hh = 4'd0, q_ht = 4'd0, q_ho = 4'd0;  // height, 3 digits
+    reg [3:0]  q_tt = 4'd0, q_to = 4'd0;              // temperature, 2 digits
+    reg        q_tf = 1'b0;                           // .5
+    wire [7:0] t_int  = (s_t < 0) ? 8'd0 : (s_t > 9'sd199) ? 8'd99 : {1'b0, s_t[7:1]};
+    wire [7:0] t_ten  = t_int / 10;
+    wire [7:0] t_one  = t_int % 10;
     wire [7:0] left_c = (s_left > 8'd99) ? 8'd99 : s_left;
     wire [7:0] h_hun  = s_h / 100;
     wire [7:0] h_ten  = (s_h / 10) % 10;
@@ -121,11 +140,18 @@ module lcd_status_screen #(
         q_hh <= h_hun[3:0];
         q_ht <= h_ten[3:0];
         q_ho <= h_one[3:0];
+        q_tt <= t_ten[3:0];
+        q_to <= t_one[3:0];
+        q_tf <= (s_t > 9'sd0 && s_t <= 9'sd199) ? s_t[0] : 1'b0;
     end
 
     // ---------------- stage 2: the two lines ----------------
     wire [7:0]   mode_c  = (s_mode == 2'd1) ? "E" : (s_mode == 2'd2) ? "S" : "A";
     wire [127:0] pk_line = {"PK", g4(q_pk), "g TH", g4(q_th), "g "};
+    // 7 characters: "  33.5C", "HI38.5C", "LO29.0C" or "NO TMP3"
+    wire [15:0]  t_tag   = (s_tz >= 3'd3) ? "HI" : (s_tz == 3'd0) ? "LO" : "  ";
+    wire [55:0]  t_field = s_tok ? {t_tag, dig(q_tt), dig(q_to), ".", q_tf ? "5" : "0", "C"}
+                                 : "NO TMP3";
 
     reg [127:0] line0 = {16{8'h20}}, line1 = {16{8'h20}};
     always @(posedge clk_i) begin
@@ -144,24 +170,24 @@ module lcd_status_screen #(
                 end
             end
             default: begin
-                line0 <= {"X", g5(q_x), " Y", g5(q_y), s_mute ? " MU" : "   "};
-                line1 <= {"Z", g5(q_z), "  ",
-                          s_ok ? {mode_c, " ", dig(q_hh), dig(q_ht), dig(q_ho), "cm "}
-                               : "NO GY521"};
+                line0 <= s_ok ? {"X", g5(q_x), " Y", g5(q_y), s_mute ? " MU" : "   "}
+                              : {"NO GY521     ", s_mute ? " MU" : "   "};
+                line1 <= {"Z", g5(q_z), " ", mode_c, " ", t_field};
             end
         endcase
     end
 
     // ---------------- byte sequence ----------------
-    // idx 0..3 : 4-bit sync nibbles 3,3,3,2       (every refresh)
-    // idx 4..7 : function set, display on, clear (first pass only; later a
-    //            repeated entry mode), entry mode
+    // idx 0..3 : 4-bit sync nibbles 3,3,3,2       (power-up / resync only)
+    // idx 4..7 : function set, display on, clear, entry mode
     // idx 8    : DDRAM 0x00, idx 9..24 line 1
-    // idx 25   : DDRAM 0x40, idx 26..41 line 2, then back to idx 0
+    // idx 25   : DDRAM 0x40, idx 26..41 line 2, then back to idx 8
+    //            (or idx 0 when a resync was requested)
     localparam [5:0] LIDX_LAST = 6'd41;
 
     reg  [5:0] lidx    = 6'd0;
-    reg        cleared = 1'b0;
+    reg        sync_req = 1'b0;
+    reg [2:0]  xyz_cnt  = 3'd0;
     reg        l_rs;
     reg        l_nib;
     reg  [7:0] l_data;
@@ -183,7 +209,7 @@ module lcd_status_screen #(
         end else if (lidx == 6'd5) begin
             l_data = 8'h0C;                    // display on, cursor off
         end else if (lidx == 6'd6) begin
-            l_data = cleared ? 8'h06 : 8'h01;  // clear only after power-up
+            l_data = 8'h01;                    // clear display
         end else if (lidx == 6'd7) begin
             l_data = 8'h06;                    // entry mode: increment
         end else if (lidx == 6'd8) begin
@@ -217,8 +243,10 @@ module lcd_status_screen #(
             lstate   <= L_PWR;
             lpwr_cnt <= 24'd0;
             lidx     <= 6'd0;
-            cleared  <= 1'b0;
+            sync_req <= 1'b0;
+            xyz_cnt  <= 3'd0;
         end else begin
+            if (resync_i) sync_req <= 1'b1;
             case (lstate)
                 L_PWR: begin
                     if (lpwr_cnt == LCD_PWR - 1) lstate <= L_SEND;
@@ -226,9 +254,12 @@ module lcd_status_screen #(
                 end
                 L_SEND: begin
                     if (lidx == 6'd8) begin
-                        s_x     <= accel_x_i;
-                        s_y     <= accel_y_i;
-                        s_z     <= accel_z_i;
+                        if (xyz_cnt == 3'd0) begin
+                            s_x <= accel_x_i;
+                            s_y <= accel_y_i;
+                            s_z <= accel_z_i;
+                        end
+                        xyz_cnt <= (xyz_cnt >= XYZ_DIV - 1) ? 3'd0 : xyz_cnt + 3'd1;
                         s_ok    <= accel_ok_i;
                         s_state <= sys_state_i;
                         s_left  <= ask_left_i;
@@ -238,14 +269,23 @@ module lcd_status_screen #(
                         s_mode  <= mode_i;
                         s_h     <= height_i;
                         s_mute  <= mute_i;
+                        s_t     <= temp_x2_i;
+                        s_tok   <= temp_ok_i;
+                        s_tz    <= temp_zone_i;
                     end
                     lstart <= 1'b1;
                     lstate <= L_BUSY;
                 end
                 L_BUSY: begin
                     if (ldrv_done) begin
-                        if (lidx == 6'd6) cleared <= 1'b1;
-                        lidx   <= (lidx == LIDX_LAST) ? 6'd0 : lidx + 6'd1;
+                        if (lidx != LIDX_LAST) begin
+                            lidx <= lidx + 6'd1;
+                        end else if (sync_req && !resync_i) begin
+                            lidx     <= 6'd0;          // full re-init + clear
+                            sync_req <= 1'b0;
+                        end else begin
+                            lidx <= 6'd8;              // rewrite the two lines
+                        end
                         lstate <= L_SEND;
                     end
                 end

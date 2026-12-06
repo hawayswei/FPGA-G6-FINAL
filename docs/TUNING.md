@@ -28,7 +28,7 @@
 | 多久讀一次溫度 | `rtl/temp/tmp_tmp3_reader.v` | `POLL_CYCLES` | 0.25 秒 |
 | 加速度計量程與取樣率 | `rtl/accel/acl_adxl362_ctrl.v` | `FILTER_CTL_VAL`、`SAMPLE_CYCLES` | ±8 g、100 Hz |
 | 板上 LED 各代表什麼 | `rtl/top/guardian_top.v` | 最下面 `Indicators` 區塊 | 見檔頭註解 |
-| 按鈕與開關的功能 | `rtl/top/guardian_top.v` | `u_button` 接的 `btn_i[0]`；`use_test_data`、`posture_en` | BTN0 使用者鍵、BTN3 重置、SW0 假資料、SW1 姿勢檢查 |
+| 按鈕與開關的功能 | `rtl/top/guardian_top.v` | `u_button` 接的 `btn_i[0]`；`use_test_data`、`posture_en` | BTN0 使用者鍵、BTN2 成人模式／長按 LCD 重新初始化、BTN3 老人模式／按住 3 秒重置（`RESET_HOLD_CYC`）、SW0 假資料、SW1 低門檻測試模式（`EASY_*` localparam；姿勢檢查 `posture_en` 目前固定 0） |
 | 腳位 | `constr/*.xdc` | 各檔 | 見各檔註解 |
 | 假資料的劇本 | `rtl/accel/acl_test_source.v` | `REST_SAMPLES`、`LIE_SAMPLES` 與 always 區塊 | 站 15 秒、失重、撞擊、躺 6 秒 |
 

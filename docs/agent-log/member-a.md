@@ -20,3 +20,11 @@
 - 驗證：tb_lcd_buzzer PASS；build WNS +0.819 ns（前兩次 -1.685 / -1.854 ns，已把開根號與文字格式化改成多級暫存器）；上板 LCD 各畫面正確；跌倒用手拿感測器模擬（沒有配戴）能觸發詢問與警報
 - 沒做完 / 下一步：**蜂鳴器上板不響**，連 hw_tests/buzzer 測試檔也不響但 LD0 有閃 → 硬體問題，步驟見 rtl/buzzer/README.md；配戴後正式錄跌倒資料（03 手冊、Excel 參數驗證）
 - 給其他人的訊息或問題：Pull 後在 Vivado 重跑 scripts/create_project.tcl（新增 rtl/lcd、rtl/buzzer、constr/lcd_buzzer.xdc）；BTN1 現在是蜂鳴器靜音
+
+## 2026-12-06  李緒威 / Claude Code
+- 做了什麼：LCD 閃爍修正（不再每次更新都重送 3,3,3,2 同步，改成開機與 BTN2 長按才重新初始化；X/Y/Z 每 4 次更新一次）；SW1 改成低門檻測試模式（姿勢檢查關閉）；BTN2 短按＝成人模式、BTN3 短按＝老人模式、BTN3 按住 3 秒＝重置；LCD 第 2 行改顯示體溫（HI/LO/NO TMP3），身高不再顯示；新增 hw_tests/bt_echo
+- 改了哪些檔：rtl/lcd/lcd_status_screen.v、rtl/top/guardian_top.v、sim/lcd/tb_lcd_buzzer.v、hw_tests/bt_echo/、rtl/*/README.md、docs/manual/02、03、docs/TUNING.md
+- 驗證：tb_lcd_buzzer PASS；build PASS WNS +0.835 ns；上板 LCD 不再閃、按鈕模式與溫度顯示正常、跌倒時 LCD 與藍牙警示正常（藍牙之前不通是模組插錯 Pmod 位置）
+- ILA 一筆真實跌倒：撞擊 4.5 g，但失重最低只到約 0.7 g、低於 0.6 g 只有 30 ms → 正式成人門檻（< 0.6 g 持續 90 ms）抓不到；門檻待多錄資料後重訂
+- 沒做完 / 下一步：蜂鳴器仍不響（硬體）；fall_thresh_lut 的失重門檻依實測重訂；藍牙 Hnnn 指令會把模式改回藍牙最後指定的模式
+- 給其他人的訊息或問題：按鈕功能變了（BTN3 要按住 3 秒才重置）；Pull 後在 Vivado 重跑 scripts/create_project.tcl
