@@ -18,7 +18,7 @@
 |---|---|---|
 | `bt_uart_rx.v` | `bt_uart_rx` | UART 接收。只在完整且停止位元正確時輸出 `valid_o` |
 | `bt_uart_tx.v` | `bt_uart_tx` | UART 傳送 |
-| `bt_cmd_parser.v` | `bt_cmd_parser` | 指令解析：`A`／`E`／`S` 模式，`H165` 身高，`?` 查詢。忽略 CR、LF 與未知字元 |
+| `bt_cmd_parser.v` | `bt_cmd_parser` | 指令解析：`A`／`E`／`S` 模式，`H165` 身高，`?` 查詢。忽略 CR、LF 與未知字元。`mode_set_o` 只在 A/E/S 時脈衝，頂層用它和 BTN2/BTN3 共用模式暫存器（12/6） |
 | `bt_msg_tx.v` | `bt_msg_tx` | 依請求位元送出文字訊息（結尾 CR LF）。文字是參數。`hold_i` = 1 時不開始新訊息 |
 | `bt_cfg_report.v` | `bt_cfg_report` | 收到 `?` 時回傳一行目前設定，例如 `CFG A H170 L0.60 U3.00 F009 W053`（member-b，2026-12-02） |
 
