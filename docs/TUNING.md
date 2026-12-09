@@ -64,4 +64,4 @@
 ## 5. 還沒做的部分
 
 - OLED 顯示：等確定用哪一種 OLED 再寫。`ctrl_guardian_fsm` 已經輸出 `state_o`、`ask_left_o`（剩餘秒數）、`alarm_sos_o`，`tmp_zone` 輸出 `zone_o`，OLED 模組接這些訊號就能顯示狀態與倒數。
-- 所有閾值都要用實測資料重新決定（見 `docs/manual/03-fall-experiment-guide.md`）。
+- 成人模式的失重門檻與姿勢檢查已在 2026-12-09 用實測資料重訂，改動與原因見 `docs/fall/TUNING_LOG.md`。老人模式與撞擊門檻仍是 Excel 估計值（見 `docs/manual/03-fall-experiment-guide.md`）。之後每次改門檻都要在 `docs/fall/TUNING_LOG.md` 加一節。

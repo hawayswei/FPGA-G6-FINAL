@@ -1,0 +1,26 @@
+fall_front_P_01.csv,150,INVALID no fall performed
+fall_front_P_02.csv,150
+fall_back_P_01.csv,150,pre-impact truncated (peak at 0.65 s)
+fall_back_P_02.csv,150
+fall_left_P_01.csv,150
+fall_right_P_01.csv,150
+adl_walk_P_01.csv,150
+adl_sit_P_01.csv,150,hard sit; board showed ARE YOU OK (false alarm); ILA stopped early 0.65 s after impact
+adl_sit_P_02.csv,150,hard sit; ILA stopped early; board showed ARE YOU OK (false alarm)
+adl_sit_P_03.csv,150,hard sit (cap2 polling)
+adl_stand_P_01.csv,150
+adl_lie_P_01.csv,150
+adl_jump_P_01.csv,150
+adl_sit_P_04.csv,150,hard sit (cap3, JTAG 3 MHz)
+adl_sit_P_05.csv,150,hard sit (cap3, JTAG 3 MHz)
+fall_front_B_01.csv,185,soft front fall (2.04 g, 6 deg) - missed by all
+fall_front_B_02.csv,185
+fall_back_B_01.csv,185
+fall_left_B_01.csv,185
+fall_right_B_01.csv,185
+adl_walk_B_01.csv,185
+adl_sit_B_01.csv,185,hard sit
+adl_sit_B_02.csv,185,hard sit
+adl_stand_B_01.csv,185
+adl_lie_B_01.csv,185
+adl_jump_B_01.csv,185

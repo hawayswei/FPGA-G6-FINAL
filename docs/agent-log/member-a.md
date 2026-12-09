@@ -42,3 +42,10 @@
 - 驗證：tb_lcd_buzzer PASS；build PASS WNS +0.849 ns、0 critical warning（final_bits/guardian_buzled_1207.bit）；尚未上板
 - 沒做完 / 下一步：上板確認 LD5 紅燈與聲音；若紅燈閃但不響，查 SIG 是否在 AR4、共地、VCC
 - 給其他人的訊息或問題：top 多一個輸出 led5_r_o；Pull 後在 Vivado 重跑 scripts/create_project.tcl
+
+## 2026-12-09  李緒威 / Claude Code
+- 做了什麼：錄跌倒實測資料（受測者 P 150 cm、B 185 cm，共 27 筆，data/trials/）；依資料改成方案 C：成人失重門檻 0.6→0.7 g、最短失重 50 ms、打開 25° 姿勢檢查（成人與老人模式都檢查，只有 SW1 不檢查）；運動模式不再使用。改動與原因詳見 docs/fall/TUNING_LOG.md
+- 改了哪些檔：rtl/fall/fall_thresh_lut.v、rtl/top/guardian_top.v、tools/fall_model.py、tools/check_trials.py、sim/fall/tb_fall_thresh_lut.v、sim/fall/fall_vectors.mem、docs/fall/TUNING_LOG.md（新）、docs/fall/README.md、docs/TUNING.md、docs/manual/02、data/trials/
+- 驗證：bit-exact 重放 23 筆有效資料：跌倒 8/10、日常 0/13 誤判（原查表 5/10、4/13）；tb_fall_thresh_lut、tb_fall_detect PASS；build PASS WNS +0.847 ns、0 critical warning（final_bits/guardian_planC2_1209.bit 已燒錄，老人模式也檢查姿勢）；上板手測待回報
+- 沒做完 / 下一步：185 cm 兩筆向前跌仍漏判（姿勢角 6°、21°）；老人模式未驗證；scripts/capture.tcl 要改成 JTAG 3 MHz + 錄製中不讀板子（撞擊會造成 JTAG 讀取錯誤）；member-a 的 9bed529（LD5 紅燈）已一併合併
+- 給其他人的訊息或問題：正式模式下手拿感測器甩不會觸發，要轉向 ≥ 25° 並靜止；展示請用 SW1
