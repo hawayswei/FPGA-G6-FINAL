@@ -37,4 +37,5 @@ Seeed Grove Buzzer v1.3（主動式，SIG 高電位就響；見 `hw_tests/buzzer
   判斷是 FPGA 腳位之後的硬體問題（SIG 線是否在數位排座 AR4 而不是類比 A4、杜邦線、Grove 線序、模組本身），
   程式不需要改。下次先做：SIG 從 AR4 拔下直接碰 3V3，會響 → 查 SIG 到 AR4 這段；不響 → 查模組與 Grove 線。
 - 2026-12-06：主專案跌倒、警報流程其他部分都正常，蜂鳴器仍不響，硬體排查尚未完成。
+- 2026-12-07：模組本身確認正常（電池接 VCC/GND，SIG 手動碰觸會響）。剩下可能：SIG 沒插在數位排座 AR4、杜邦線斷、模組 GND 沒和 PYNQ 共地、VCC 沒有電、或 BTN1 誤開靜音（LCD 顯示 `MU`）。`guardian_top` 新增 **LD5 紅燈 = SIG 輸出**，紅燈有閃但沒聲音就是 FPGA 腳位之後的問題。
 - 時間參數（嗶聲長度、週期）在 `buz_alarm` 的 parameter，可依需求調整。
