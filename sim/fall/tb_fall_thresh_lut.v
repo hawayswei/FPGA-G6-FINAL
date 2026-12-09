@@ -96,9 +96,9 @@ module tb_fall_thresh_lut;
         // ---- reset values -------------------------------------------------
         repeat (3) @(posedge clk_i);
         #1;
-        check("reset lft_sq", lft_sq_o, 23716);
+        check("reset lft_sq", lft_sq_o, 32041);
         check("reset uft_sq", uft_sq_o, 589824);
-        check("reset ff_min", ff_min_o, 9);
+        check("reset ff_min", ff_min_o, 5);
         check("reset window", window_o, 53);
         check("reset band",   band_o,   3);
         rst_n_i = 1'b1;
@@ -113,9 +113,9 @@ module tb_fall_thresh_lut;
                 b  = (h < 150) ? 0 : (h < 160) ? 1 : (h < 170) ? 2 : (h < 180) ? 3 : 4;
                 mm  = (m == 3) ? 0 : m;         // 2'b11 behaves as adult
                 col = (mm == 0) ? 1 : (mm == 1) ? 0 : 2;   // mode -> spreadsheet column
-                exp_lft_cg = (col == 0) ? 70 : (col == 1) ? 60 : 50;
+                exp_lft_cg = (col == 0) ? 70 : (col == 1) ? 70 : 50;   // adult 60 -> 70 (2026-12-09)
                 exp_uft_cg = uft_cg_tab(b, col);
-                exp_ff     = ff_tab(b, col);
+                exp_ff     = (col == 1) ? 5 : ff_tab(b, col);         // adult 5 in all bands (2026-12-09)
                 exp_win    = (b == 0) ? 45 : (b == 1) ? 48 : (b == 2) ? 50 : (b == 3) ? 53 : 56;
                 exp_lft_sq = cg_to_sq(exp_lft_cg);
                 exp_uft_sq = cg_to_sq(exp_uft_cg);

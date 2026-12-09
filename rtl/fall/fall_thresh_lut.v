@@ -25,8 +25,12 @@
 //
 //          Height bands (cm): <150, 150-159, 160-169, 170-179, >=180.
 //
-//          ALL NUMBERS ARE ESTIMATES FROM THE SPREADSHEET, NOT FROM RECORDED
-//          TRIALS. When they change, update this file, the spreadsheet, and
+//          2026-12-09: the ADULT free-fall threshold (0.70 g) and shortest
+//          free fall (5 samples = 50 ms, all bands) were re-tuned from 23
+//          recorded trials (data/trials/*_P_*, *_B_*; 150 and 185 cm), together
+//          with the posture check enabled in guardian_top. The other numbers
+//          are still estimates from the spreadsheet. Sport mode is not used.
+//          When numbers change, update this file, the spreadsheet,
 //          sim/fall/tb_fall_thresh_lut.v and tools/fall_model.py param_lut()
 //          (bit-exact copy), then run tools/gen_fall_vectors.py.
 // Clock  : clk_i (125 MHz system clock). Outputs are registered, one cycle
@@ -40,11 +44,11 @@ module fall_thresh_lut (
     input  wire        rst_n_i,
     input  wire [1:0]  mode_i,       // 0 adult, 1 elderly, 2 sport (bt_cmd_parser)
     input  wire [7:0]  height_i,     // cm
-    output reg  [23:0] lft_sq_o  = 24'd23716,   // free-fall threshold, (g*256)^2
+    output reg  [23:0] lft_sq_o  = 24'd32041,   // free-fall threshold, (g*256)^2
     output reg  [23:0] uft_sq_o  = 24'd589824,  // impact threshold, (g*256)^2
-    output reg  [7:0]  ff_min_o  = 8'd9,        // shortest free fall, samples (10 ms)
+    output reg  [7:0]  ff_min_o  = 8'd5,        // shortest free fall, samples (10 ms)
     output reg  [7:0]  window_o  = 8'd53,       // free fall -> impact window, samples
-    output reg  [8:0]  lft_cg_o  = 9'd60,       // free-fall threshold, 0.01 g (report only)
+    output reg  [8:0]  lft_cg_o  = 9'd70,       // free-fall threshold, 0.01 g (report only)
     output reg  [8:0]  uft_cg_o  = 9'd300,      // impact threshold, 0.01 g (report only)
     output reg  [2:0]  band_o    = 3'd3         // height band index 0..4 (report only)
 );
@@ -71,7 +75,7 @@ module fall_thresh_lut (
     // Free-fall threshold depends on the mode only.
     //                       g      g*256   squared
     //   elderly           0.70     179     32041
-    //   adult             0.60     154     23716
+    //   adult             0.70     179     32041   (2026-12-09, was 0.60)
     //   sport             0.50     128     16384
     reg [23:0] lft_sq;
     reg [8:0]  lft_cg;
@@ -79,7 +83,7 @@ module fall_thresh_lut (
         case (mode)
             MODE_ELDERLY: begin lft_sq = 24'd32041; lft_cg = 9'd70; end
             MODE_SPORT:   begin lft_sq = 24'd16384; lft_cg = 9'd50; end
-            default:      begin lft_sq = 24'd23716; lft_cg = 9'd60; end
+            default:      begin lft_sq = 24'd32041; lft_cg = 9'd70; end
         endcase
     end
 
@@ -97,6 +101,7 @@ module fall_thresh_lut (
 
     // Impact threshold and shortest free fall depend on both
     // (spreadsheet columns L and I). {band, mode}
+    // Adult ff_min is 5 in every band since 2026-12-09 (recorded trials).
     // uft_sq = round(uft_cg * 2.56)^2
     reg [23:0] uft_sq;
     reg [8:0]  uft_cg;
@@ -105,36 +110,36 @@ module fall_thresh_lut (
         case ({band, mode})
             // band 0: < 150 cm
             {3'd0, MODE_ELDERLY}: begin uft_cg = 9'd220; uft_sq = 24'd316969; ff_min = 8'd5;  end
-            {3'd0, MODE_ADULT}:   begin uft_cg = 9'd265; uft_sq = 24'd459684; ff_min = 8'd7;  end
+            {3'd0, MODE_ADULT}:   begin uft_cg = 9'd265; uft_sq = 24'd459684; ff_min = 8'd5;  end
             {3'd0, MODE_SPORT}:   begin uft_cg = 9'd320; uft_sq = 24'd670761; ff_min = 8'd9;  end
             // band 1: 150-159 cm
             {3'd1, MODE_ELDERLY}: begin uft_cg = 9'd230; uft_sq = 24'd346921; ff_min = 8'd6;  end
-            {3'd1, MODE_ADULT}:   begin uft_cg = 9'd275; uft_sq = 24'd495616; ff_min = 8'd8;  end
+            {3'd1, MODE_ADULT}:   begin uft_cg = 9'd275; uft_sq = 24'd495616; ff_min = 8'd5;  end
             {3'd1, MODE_SPORT}:   begin uft_cg = 9'd335; uft_sq = 24'd736164; ff_min = 8'd10; end
             // band 2: 160-169 cm
             {3'd2, MODE_ELDERLY}: begin uft_cg = 9'd240; uft_sq = 24'd376996; ff_min = 8'd6;  end
-            {3'd2, MODE_ADULT}:   begin uft_cg = 9'd290; uft_sq = 24'd550564; ff_min = 8'd8;  end
+            {3'd2, MODE_ADULT}:   begin uft_cg = 9'd290; uft_sq = 24'd550564; ff_min = 8'd5;  end
             {3'd2, MODE_SPORT}:   begin uft_cg = 9'd350; uft_sq = 24'd802816; ff_min = 8'd10; end
             // band 3: 170-179 cm
             {3'd3, MODE_ELDERLY}: begin uft_cg = 9'd250; uft_sq = 24'd409600; ff_min = 8'd7;  end
-            {3'd3, MODE_ADULT}:   begin uft_cg = 9'd300; uft_sq = 24'd589824; ff_min = 8'd9;  end
+            {3'd3, MODE_ADULT}:   begin uft_cg = 9'd300; uft_sq = 24'd589824; ff_min = 8'd5;  end
             {3'd3, MODE_SPORT}:   begin uft_cg = 9'd365; uft_sq = 24'd872356; ff_min = 8'd11; end
             // band 4: >= 180 cm
             {3'd4, MODE_ELDERLY}: begin uft_cg = 9'd260; uft_sq = 24'd443556; ff_min = 8'd8;  end
-            {3'd4, MODE_ADULT}:   begin uft_cg = 9'd315; uft_sq = 24'd649636; ff_min = 8'd10; end
+            {3'd4, MODE_ADULT}:   begin uft_cg = 9'd315; uft_sq = 24'd649636; ff_min = 8'd5;  end
             {3'd4, MODE_SPORT}:   begin uft_cg = 9'd380; uft_sq = 24'd946729; ff_min = 8'd12; end
             // unreachable (band <= 4, mode != 3); same as band 3 adult
-            default:              begin uft_cg = 9'd300; uft_sq = 24'd589824; ff_min = 8'd9;  end
+            default:              begin uft_cg = 9'd300; uft_sq = 24'd589824; ff_min = 8'd5;  end
         endcase
     end
 
     always @(posedge clk_i) begin
         if (!rst_n_i) begin
-            lft_sq_o <= 24'd23716;
+            lft_sq_o <= 24'd32041;
             uft_sq_o <= 24'd589824;
-            ff_min_o <= 8'd9;
+            ff_min_o <= 8'd5;
             window_o <= 8'd53;
-            lft_cg_o <= 9'd60;
+            lft_cg_o <= 9'd70;
             uft_cg_o <= 9'd300;
             band_o   <= 3'd3;
         end else begin

@@ -35,12 +35,23 @@ def g_to_sq(g):
 
 # Same table as rtl/fall/fall_thresh_lut.v (docs/fall/ArmGuardian_Fall_Detection_LUT.xlsx).
 # Height bands: <150, 150-159, 160-169, 170-179, >=180 cm.
-LFT_CG = {MODE_ELDERLY: 70, MODE_ADULT: 60, MODE_SPORT: 50}
+LFT_CG = {MODE_ELDERLY: 70, MODE_ADULT: 70, MODE_SPORT: 50}   # adult 60 -> 70 on 2026-12-09
 UFT_CG = {  # per band: (elderly, adult, sport), 0.01 g
     0: (220, 265, 320), 1: (230, 275, 335), 2: (240, 290, 350),
     3: (250, 300, 365), 4: (260, 315, 380)}
-FF_MIN = {  # per band: (elderly, adult, sport), samples
-    0: (5, 7, 9), 1: (6, 8, 10), 2: (6, 8, 10), 3: (7, 9, 11), 4: (8, 10, 12)}
+FF_MIN = {  # per band: (elderly, adult, sport), samples; adult = 5 since 2026-12-09
+    0: (5, 5, 9), 1: (6, 5, 10), 2: (6, 5, 10), 3: (7, 5, 11), 4: (8, 5, 12)}
+# guardian_top overrides fall_detect POSTURE_DOT_MAX with this value
+# (cos 25 deg * 65536) and enables the posture check in every mode unless
+# SW1 (easy thresholds) is on. Since 2026-12-09.
+TOP_POSTURE_DOT_MAX = 59396
+
+
+def top_posture_en(mode, easy=False):
+    """Same rule as guardian_top: posture check on unless SW1 (easy) is on."""
+    return not easy
+
+
 WINDOW = {0: 45, 1: 48, 2: 50, 3: 53, 4: 56}   # samples, per band
 _COL = {MODE_ELDERLY: 0, MODE_ADULT: 1, MODE_SPORT: 2}
 
