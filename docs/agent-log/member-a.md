@@ -35,3 +35,10 @@
 - 驗證：tb_lcd_buzzer、tb_bt_link、tb_acl_mpu6050_6axis PASS；build PASS WNS +0.703 ns（guardian_btheight_1206.bit 已上板使用）；check.tcl PASS
 - 沒做完 / 下一步：A 模式 185 cm 真實跌倒多次未觸發，查表失重條件太嚴；錄 5 筆跌倒 + 5 筆日常動作後重訂 fall_thresh_lut（同步 fall_model.py）；蜂鳴器硬體仍未解決
 - 給其他人的訊息或問題：Pull 後在 Vivado 重跑 scripts/create_project.tcl
+
+## 2026-12-07  李緒威 / Claude Code
+- 做了什麼：蜂鳴器不響排查。比對 11/30 hw_tests/buzzer 與 12/6 guardian_top：腳位（V15 / AR4）、極性、驅動方式相同，程式無誤；使用者以電池供電手碰 SIG 確認模組會響。新增 LD5 紅燈 = 蜂鳴器 SIG 輸出（同一暫存器驅動），方便分辨 FPGA 端或接線問題
+- 改了哪些檔：rtl/top/guardian_top.v（led5_r_o）、constr/board_pynqz2.xdc（M15）、docs/PIN_MAP.md、docs/WIRING.md、docs/manual/02、rtl/buzzer/README.md
+- 驗證：tb_lcd_buzzer PASS；build PASS WNS +0.849 ns、0 critical warning（final_bits/guardian_buzled_1207.bit）；尚未上板
+- 沒做完 / 下一步：上板確認 LD5 紅燈與聲音；若紅燈閃但不響，查 SIG 是否在 AR4、共地、VCC
+- 給其他人的訊息或問題：top 多一個輸出 led5_r_o；Pull 後在 Vivado 重跑 scripts/create_project.tcl

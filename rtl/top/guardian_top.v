@@ -37,6 +37,7 @@
 //   led_o[3] : ALARM
 //   LD4 (RGB): temperature zone color (off when the TMP3 does not answer)
 //   LD5 blue : fall detector is busy (free fall seen, checking impact/stillness)
+//   LD5 red  : buzzer SIG output (lit = FPGA drives the buzzer, after mute)
 //   LCD 1602 : normal = X/Y/Z in g + mode/height; ASK = "ARE YOU OK?" with
 //              countdown, peak |a| and impact threshold; ALARM = FALL / SOS
 //   Buzzer   : ASK = short beep every second, ALARM = 250 ms on/off
@@ -55,7 +56,8 @@ module guardian_top (
     output wire       led4_r_o,     // RGB LED LD4
     output wire       led4_g_o,
     output wire       led4_b_o,
-    output wire       led5_b_o,     // RGB LED LD5, blue only
+    output wire       led5_r_o,     // RGB LED LD5 red = buzzer SIG mirror
+    output wire       led5_b_o,     // RGB LED LD5 blue = fall detector busy
     // GY-521 (MPU-6050) on the Arduino header I2C pins, open drain
     inout  wire       gy_scl_io,
     inout  wire       gy_sda_io,
@@ -406,7 +408,7 @@ module guardian_top (
 
     // ---- LCD and buzzer ---------------------------------------------------------
     wire [11:0] peak_lsb, thr_lsb;
-    wire        mute_short, buz_sound;
+    wire        mute_short, buz_sound, buz_sig;
     reg         mute_r = 1'b0;
 
     ctrl_button #(.LONG_CYCLES(LONG_PRESS_CYC)) u_mute_button (
@@ -465,7 +467,7 @@ module guardian_top (
         .rst_n_i     (rst_n),
         .sys_state_i (sys_state),
         .mute_i      (mute_r),
-        .sig_o       (buzzer_sig_o),
+        .sig_o       (buz_sig),
         .sound_o     (buz_sound)
     );
 
@@ -475,6 +477,11 @@ module guardian_top (
     assign led_o[2] = (sys_state == 2'd1) & blink_cnt_r[24];
     assign led_o[3] = (sys_state == 2'd2);
     assign led5_b_o = (fall_state != 3'd0) & blink_cnt_r[12];   // dimmed
+    // Same register drives the pin and the LED, so the LED shows exactly what
+    // leaves the FPGA. If LD5 red blinks but the buzzer is silent, the
+    // problem is after the pin (wire, AR4, common GND, module power).
+    assign buzzer_sig_o = buz_sig;
+    assign led5_r_o     = buz_sig;
 
     // ---- ILA: recording for the fall experiments (scripts/capture.tcl) --------
     // The ILA stores one point per sample (when accel_valid = 1), so the
