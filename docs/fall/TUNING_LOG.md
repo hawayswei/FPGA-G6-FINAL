@@ -79,3 +79,16 @@ LFT 0.6 / 0.7 / 0.8 g × ff_min（查表 / 5 / 8 筆）× UFT（查表 −0.5～
 造成 ILA 提早結束或資料截斷。錄製時要把 JTAG 降到 3 MHz（`PARAM.FREQUENCY 3000000`），
 並在錄製期間不讀板子：`run_hw_ila` → 等待 `depth × 10 ms + 2 s` → `upload_hw_ila_data`。
 `scripts/capture.tcl` 目前還是 `wait_on_hw_ila` 的寫法，待更新。
+
+### 7. 上板結果與下一步（2026-12-09 收工時）
+
+- 上板（`guardian_planC2_1209.bit`）：成人、老人模式的手測（甩動不轉向不觸發、轉向 ≥ 25° 觸發、
+  用力坐下不觸發）與 SW1 展示模式都符合預期；受測者 P（150 cm）與 B（185 cm）配戴實際跌倒都有觸發。
+- 合併 member-a 的 9bed529（LD5 紅燈）後的版本另外 build，尚未上板。
+- 下一步（2026-12-10）：
+  1. 錄中間身高 **167 cm**（身高區間 160–169，撞擊門檻 2.90 g）同一套清單：
+     fall front/back/left/right、adl walk/sit×2（用力）/stand/lie/jump，受測者代號用 **C**。
+  2. 用 `tools/check_trials.py` 與 bit-exact 掃描把三位受測者合併統計（漏判、誤判）。
+  3. 決定是否微調：重點看姿勢角 25° 的餘裕（跌倒最小 29°、日常最大 22°）、
+     撞擊門檻是否該依身高改、仍漏判的向前跌（`fall_front_B_01/02`）。
+  4. 錄製一律 JTAG 3 MHz、錄製中不讀板子；把這個做法寫進 `scripts/capture.tcl`。
