@@ -37,8 +37,9 @@ def g_to_sq(g):
 # Height bands: <150, 150-159, 160-169, 170-179, >=180 cm.
 LFT_CG = {MODE_ELDERLY: 70, MODE_ADULT: 70, MODE_SPORT: 50}   # adult 60 -> 70 on 2026-12-09
 UFT_CG = {  # per band: (elderly, adult, sport), 0.01 g
-    0: (220, 265, 320), 1: (230, 275, 335), 2: (240, 290, 350),
-    3: (250, 300, 365), 4: (260, 315, 380)}
+    0: (220, 180, 320), 1: (230, 180, 335), 2: (240, 180, 350),
+    3: (250, 180, 365), 4: (260, 180, 380)}
+# adult UFT 1.80 g in every band since 2026-12-10 (was 265/275/290/300/315)
 FF_MIN = {  # per band: (elderly, adult, sport), samples; adult = 5 since 2026-12-09
     0: (5, 5, 9), 1: (6, 5, 10), 2: (6, 5, 10), 3: (7, 5, 11), 4: (8, 5, 12)}
 # guardian_top overrides fall_detect POSTURE_DOT_MAX with this value
