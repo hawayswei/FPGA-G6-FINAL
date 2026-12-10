@@ -1,0 +1,181 @@
+"""Bit-exact Python copy of rtl/fall/fall_detect.v and rtl/fall/fall_thresh_lut.v.
+
+Used by:
+  * gen_fall_vectors.py  - makes the test vectors for sim/fall/tb_fall_detect.v
+  * analyze_trials.py    - replays recorded trials to see what the FPGA would decide
+
+If you change the Verilog, change this file the same way (and the other way
+round), then re-run gen_fall_vectors.py and the testbench.
+
+Units: 1 g = 256 LSB (GY-521 through acl_gy521). Sample rate 100 Hz.
+"""
+
+G_LSB = 256          # LSB per g
+SAMPLE_HZ = 100
+
+IDLE, ARMED, SETTLE, STILL, EVAL = range(5)
+STATE_NAMES = ["IDLE", "ARMED", "SETTLE", "STILL", "EVAL"]
+
+MODE_ADULT, MODE_ELDERLY, MODE_SPORT = 0, 1, 2
+MODE_NAMES = {MODE_ADULT: "adult", MODE_ELDERLY: "elderly", MODE_SPORT: "sport"}
+
+
+def cg_to_sq(cg):
+    """Threshold in 0.01 g -> squared LSB value, integer only (half rounds up).
+    Floats are avoided on purpose: 2.65 * 256 is 678.3999..., and boundary
+    values such as x.5 would round the wrong way."""
+    lsb = (cg * G_LSB + 50) // 100
+    return lsb * lsb
+
+
+def g_to_sq(g):
+    """Threshold in g -> squared LSB value used by the hardware."""
+    return cg_to_sq(int(round(g * 100)))
+
+
+# Same table as rtl/fall/fall_thresh_lut.v (docs/fall/ArmGuardian_Fall_Detection_LUT.xlsx).
+# Height bands: <150, 150-159, 160-169, 170-179, >=180 cm.
+LFT_CG = {MODE_ELDERLY: 70, MODE_ADULT: 70, MODE_SPORT: 50}   # adult 60 -> 70 on 2026-12-09
+UFT_CG = {  # per band: (elderly, adult, sport), 0.01 g
+    0: (220, 265, 320), 1: (230, 275, 335), 2: (240, 290, 350),
+    3: (250, 300, 365), 4: (260, 315, 380)}
+FF_MIN = {  # per band: (elderly, adult, sport), samples; adult = 5 since 2026-12-09
+    0: (5, 5, 9), 1: (6, 5, 10), 2: (6, 5, 10), 3: (7, 5, 11), 4: (8, 5, 12)}
+# guardian_top overrides fall_detect POSTURE_DOT_MAX with this value
+# (cos 25 deg * 65536) and enables the posture check in every mode unless
+# SW1 (easy thresholds) is on. Since 2026-12-09.
+TOP_POSTURE_DOT_MAX = 59396
+
+
+def top_posture_en(mode, easy=False):
+    """Same rule as guardian_top: posture check on unless SW1 (easy) is on."""
+    return not easy
+
+
+WINDOW = {0: 45, 1: 48, 2: 50, 3: 53, 4: 56}   # samples, per band
+_COL = {MODE_ELDERLY: 0, MODE_ADULT: 1, MODE_SPORT: 2}
+
+
+def height_band(height_cm):
+    for band, top in enumerate((150, 160, 170, 180)):
+        if height_cm < top:
+            return band
+    return 4
+
+
+def param_lut(mode, height_cm):
+    """Same table as rtl/fall/fall_thresh_lut.v.
+    Returns (lft_sq, uft_sq, ff_min, window). Mode 3 behaves as adult."""
+    if mode not in _COL:
+        mode = MODE_ADULT
+    band, col = height_band(height_cm), _COL[mode]
+    return (cg_to_sq(LFT_CG[mode]), cg_to_sq(UFT_CG[band][col]),
+            FF_MIN[band][col], WINDOW[band])
+
+
+def mag_sq(x, y, z):
+    """Squared magnitude, saturated to 24 bits like the hardware."""
+    return min(x * x + y * y + z * z, 0xFFFFFF)
+
+
+class FallDetector:
+    """One call to step() per sample. Returns True on the sample where the
+    hardware would pulse fall_o."""
+
+    def __init__(self, lft_sq=154 * 154, uft_sq=768 * 768, window=53, posture_en=False,
+                 ff_min_samples=9, settle_samples=100, still_samples=200,
+                 still_max_bad=30, still_lo_sq=42025, still_hi_sq=94249,
+                 posture_dot_max=46341, ref_period=100, avg_shift=5):
+        self.lft_sq, self.uft_sq, self.window = lft_sq, uft_sq, window
+        self.posture_en = posture_en
+        self.ff_min_samples = ff_min_samples
+        self.settle_samples = settle_samples
+        self.still_samples = still_samples
+        self.still_max_bad = still_max_bad
+        self.still_lo_sq, self.still_hi_sq = still_lo_sq, still_hi_sq
+        self.posture_dot_max = posture_dot_max
+        self.ref_period = ref_period
+        self.avg_shift = avg_shift
+        self.reset()
+
+    def reset(self):
+        self.state = IDLE
+        self.ff_cnt = self.win_cnt = self.cnt = self.bad_cnt = self.ref_cnt = 0
+        self.acc = [0, 0, 0]
+        self.ref_new = [0, 0, 0]
+        self.ref_old = [0, 0, 0]
+        self.ref = [0, 0, 0]
+        self.last_mag_sq = 0
+        self.last_bad_cnt = 0
+        self.last_dot = 0
+
+    def _avg(self):
+        # Python >> on negative integers is an arithmetic shift, like Verilog >>>
+        return [a >> self.avg_shift for a in self.acc]
+
+    def step(self, x, y, z):
+        m = mag_sq(x, y, z)
+        self.last_mag_sq = m
+        low, high = m < self.lft_sq, m > self.uft_sq
+        moving = m < self.still_lo_sq or m > self.still_hi_sq
+        avg = self._avg()                      # value before this sample's update
+        fall = False
+
+        if self.state == IDLE:
+            ref_old_before = list(self.ref_old)
+            if self.ref_cnt == self.ref_period - 1:
+                self.ref_cnt = 0
+                self.ref_old = list(self.ref_new)
+                self.ref_new = list(avg)
+            else:
+                self.ref_cnt += 1
+            if low:
+                if self.ff_cnt + 1 >= self.ff_min_samples:
+                    self.state = ARMED
+                    self.win_cnt = self.window
+                    self.ff_cnt = 0
+                    self.ref = ref_old_before
+                else:
+                    self.ff_cnt += 1
+            else:
+                self.ff_cnt = 0
+        elif self.state == ARMED:
+            if high:
+                self.state, self.cnt = SETTLE, self.settle_samples
+            elif low:
+                self.win_cnt = self.window
+            elif self.win_cnt == 0:
+                self.state = IDLE
+            else:
+                self.win_cnt -= 1
+        elif self.state == SETTLE:
+            if self.cnt <= 1:
+                self.state, self.cnt, self.bad_cnt = STILL, self.still_samples, 0
+            else:
+                self.cnt -= 1
+        elif self.state == STILL:
+            if moving and self.bad_cnt != 0xFFFF:
+                self.bad_cnt += 1
+            if self.cnt <= 1:
+                self.state = EVAL
+            else:
+                self.cnt -= 1
+        elif self.state == EVAL:
+            dot = sum(r * a for r, a in zip(self.ref, avg))
+            self.last_dot, self.last_bad_cnt = dot, self.bad_cnt
+            if self.bad_cnt <= self.still_max_bad and (not self.posture_en or dot < self.posture_dot_max):
+                fall = True
+            self.state = IDLE
+            self.ref_cnt = 0
+
+        # gravity low-pass update (same clock edge as the FSM step in hardware)
+        for i, v in enumerate((x, y, z)):
+            self.acc[i] = self.acc[i] + v - avg[i]
+        return fall
+
+
+def run(samples, **kwargs):
+    """Run a whole recording. samples = iterable of (x, y, z).
+    Returns the list of sample indices where a fall was reported."""
+    det = FallDetector(**kwargs)
+    return [i for i, (x, y, z) in enumerate(samples) if det.step(x, y, z)]
