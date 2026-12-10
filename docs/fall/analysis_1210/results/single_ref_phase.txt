@@ -1,0 +1,49 @@
+trial                    cm | angle min-max | P(FALL) at posture limit 20/22/24/25/28/30
+adl_jump_B_01.csv       185 |  19.6- 20.5   | 0.21 0.00 0.00 0.00 0.00 0.00 adl
+adl_jump_C_01.csv       167 |  13.3- 14.3   | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_jump_P_01.csv       150 |  15.7- 34.8   | 0.50 0.38 0.30 0.27 0.17 0.12 adl
+adl_lie_B_01.csv        185 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_lie_C_01.csv        167 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_lie_P_01.csv        150 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_reach_B_01.csv      185 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_reach_C_01.csv      167 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_reach_C_02.csv      167 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_reach_P_01.csv      150 |  17.1- 57.2   | 0.60 0.50 0.46 0.43 0.37 0.33 adl
+adl_sit_B_01.csv        185 |  23.2- 34.6   | 1.00 1.00 0.80 0.73 0.38 0.27 adl
+adl_sit_B_02.csv        185 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_sit_C_01.csv        167 |  11.7- 13.4   | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_sit_C_02.csv        167 |  18.1- 21.6   | 0.51 0.00 0.00 0.00 0.00 0.00 adl
+adl_sit_P_03.csv        150 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_sit_P_04.csv        150 |   7.3-  9.2   | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_sit_P_05.csv        150 |  15.4- 16.6   | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_stand_B_01.csv      185 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_stand_C_01.csv      167 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_stand_P_01.csv      150 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_walk_B_01.csv       185 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_walk_C_01.csv       167 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+adl_walk_P_01.csv       150 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 adl
+fall_back_B_01.csv      185 | 109.9-119.4   | 1.00 1.00 1.00 1.00 1.00 1.00 FALL
+fall_back_C_01.csv      167 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 FALL
+fall_back_C_02.csv      167 |  69.8- 70.9   | 1.00 1.00 1.00 1.00 1.00 1.00 FALL
+fall_back_P_01.csv      150 |  90.0- 90.0   | 1.00 1.00 1.00 1.00 1.00 1.00 FALL
+fall_back_P_02.csv      150 |  63.3- 66.2   | 1.00 1.00 1.00 1.00 1.00 1.00 FALL
+fall_front_B_01.csv     185 |       -       | 0.00 0.00 0.00 0.00 0.00 0.00 FALL
+fall_front_B_02.csv     185 |  18.9- 20.0   | 0.00 0.00 0.00 0.00 0.00 0.00 FALL
+fall_front_C_01.csv     167 |  56.1- 56.6   | 1.00 1.00 1.00 1.00 1.00 1.00 FALL
+fall_front_P_02.csv     150 |  35.1- 38.3   | 1.00 1.00 1.00 1.00 1.00 1.00 FALL
+fall_left_B_01.csv      185 |  94.1- 99.3   | 1.00 1.00 1.00 1.00 1.00 1.00 FALL
+fall_left_C_01.csv      167 |  23.8- 25.2   | 1.00 1.00 0.76 0.01 0.00 0.00 FALL
+fall_left_P_01.csv      150 |  42.0- 58.0   | 1.00 1.00 1.00 1.00 1.00 1.00 FALL
+fall_right_B_01.csv     185 |  52.0- 52.5   | 1.00 1.00 1.00 1.00 1.00 1.00 FALL
+fall_right_C_01.csv     167 |  87.5- 89.2   | 1.00 1.00 1.00 1.00 1.00 1.00 FALL
+fall_right_P_01.csv     150 |  61.3- 61.7   | 1.00 1.00 1.00 1.00 1.00 1.00 FALL
+
+expected misses / false alarms (falls 15, ADL 23)
+  posture 20 deg: miss 3.00  FA 2.82
+  posture 22 deg: miss 3.00  FA 1.88
+  posture 24 deg: miss 3.24  FA 1.56
+  posture 25 deg: miss 3.99  FA 1.43
+  posture 28 deg: miss 4.00  FA 0.92
+  posture 30 deg: miss 4.00  FA 0.72
+wrote docs/fall/analysis_1210/results/single_ref_phase_trials.csv
+wrote docs/fall/analysis_1210/results/single_ref_phase_summary.csv
