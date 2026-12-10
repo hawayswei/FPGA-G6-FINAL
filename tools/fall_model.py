@@ -35,12 +35,25 @@ def g_to_sq(g):
 
 # Same table as rtl/fall/fall_thresh_lut.v (docs/fall/ArmGuardian_Fall_Detection_LUT.xlsx).
 # Height bands: <150, 150-159, 160-169, 170-179, >=180 cm.
-LFT_CG = {MODE_ELDERLY: 70, MODE_ADULT: 60, MODE_SPORT: 50}
+LFT_CG = {MODE_ELDERLY: 70, MODE_ADULT: 70, MODE_SPORT: 50}   # adult 60 -> 70 on 2026-12-09
 UFT_CG = {  # per band: (elderly, adult, sport), 0.01 g
     0: (220, 265, 320), 1: (230, 275, 335), 2: (240, 290, 350),
     3: (250, 300, 365), 4: (260, 315, 380)}
-FF_MIN = {  # per band: (elderly, adult, sport), samples
-    0: (5, 7, 9), 1: (6, 8, 10), 2: (6, 8, 10), 3: (7, 9, 11), 4: (8, 10, 12)}
+FF_MIN = {  # per band: (elderly, adult, sport), samples; adult = 5 since 2026-12-09
+    0: (5, 5, 9), 1: (6, 5, 10), 2: (6, 5, 10), 3: (7, 5, 11), 4: (8, 5, 12)}
+# guardian_top overrides fall_detect POSTURE_DOT_MAX with this value
+# and enables the posture check in every mode unless SW1 (easy thresholds)
+# is on. 2026-12-09: cos 25 deg (59396), one reference snapshot.
+# 2026-12-10: cos 30 deg (56756), compared with every reference snapshot
+# 1.0..2.5 s before the free fall (see FallDetector).
+TOP_POSTURE_DOT_MAX = 56756
+
+
+def top_posture_en(mode, easy=False):
+    """Same rule as guardian_top: posture check on unless SW1 (easy) is on."""
+    return not easy
+
+
 WINDOW = {0: 45, 1: 48, 2: 50, 3: 53, 4: 56}   # samples, per band
 _COL = {MODE_ELDERLY: 0, MODE_ADULT: 1, MODE_SPORT: 2}
 
@@ -74,7 +87,8 @@ class FallDetector:
     def __init__(self, lft_sq=154 * 154, uft_sq=768 * 768, window=53, posture_en=False,
                  ff_min_samples=9, settle_samples=100, still_samples=200,
                  still_max_bad=30, still_lo_sq=42025, still_hi_sq=94249,
-                 posture_dot_max=46341, ref_period=100, avg_shift=5):
+                 posture_dot_max=46341, snap_period=25, ref_skip=4, nref=6,
+                 avg_shift=5):
         self.lft_sq, self.uft_sq, self.window = lft_sq, uft_sq, window
         self.posture_en = posture_en
         self.ff_min_samples = ff_min_samples
@@ -83,17 +97,16 @@ class FallDetector:
         self.still_max_bad = still_max_bad
         self.still_lo_sq, self.still_hi_sq = still_lo_sq, still_hi_sq
         self.posture_dot_max = posture_dot_max
-        self.ref_period = ref_period
+        self.snap_period, self.ref_skip, self.nref = snap_period, ref_skip, nref
         self.avg_shift = avg_shift
         self.reset()
 
     def reset(self):
         self.state = IDLE
-        self.ff_cnt = self.win_cnt = self.cnt = self.bad_cnt = self.ref_cnt = 0
+        self.ff_cnt = self.win_cnt = self.cnt = self.bad_cnt = self.snap_cnt = 0
         self.acc = [0, 0, 0]
-        self.ref_new = [0, 0, 0]
-        self.ref_old = [0, 0, 0]
-        self.ref = [0, 0, 0]
+        # gravity snapshots, newest first; only taken while IDLE
+        self.snaps = [[0, 0, 0] for _ in range(self.ref_skip + self.nref)]
         self.last_mag_sq = 0
         self.last_bad_cnt = 0
         self.last_dot = 0
@@ -111,19 +124,16 @@ class FallDetector:
         fall = False
 
         if self.state == IDLE:
-            ref_old_before = list(self.ref_old)
-            if self.ref_cnt == self.ref_period - 1:
-                self.ref_cnt = 0
-                self.ref_old = list(self.ref_new)
-                self.ref_new = list(avg)
+            if self.snap_cnt == self.snap_period - 1:
+                self.snap_cnt = 0
+                self.snaps = [list(avg)] + self.snaps[:-1]
             else:
-                self.ref_cnt += 1
+                self.snap_cnt += 1
             if low:
                 if self.ff_cnt + 1 >= self.ff_min_samples:
                     self.state = ARMED
                     self.win_cnt = self.window
                     self.ff_cnt = 0
-                    self.ref = ref_old_before
                 else:
                     self.ff_cnt += 1
             else:
@@ -150,12 +160,14 @@ class FallDetector:
             else:
                 self.cnt -= 1
         elif self.state == EVAL:
-            dot = sum(r * a for r, a in zip(self.ref, avg))
+            # largest dot = smallest angle to any posture 1.0..2.5 s before the fall
+            dot = max(sum(r * a for r, a in zip(ref, avg))
+                      for ref in self.snaps[self.ref_skip:])
             self.last_dot, self.last_bad_cnt = dot, self.bad_cnt
             if self.bad_cnt <= self.still_max_bad and (not self.posture_en or dot < self.posture_dot_max):
                 fall = True
             self.state = IDLE
-            self.ref_cnt = 0
+            self.snap_cnt = 0
 
         # gravity low-pass update (same clock edge as the FSM step in hardware)
         for i, v in enumerate((x, y, z)):

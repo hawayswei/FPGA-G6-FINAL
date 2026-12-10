@@ -22,13 +22,13 @@
 | 撞擊後等多久才開始看靜止 | 同上 | `SETTLE_SAMPLES` | 100 筆（1 秒） |
 | 靜止要看多久、容許幾筆在動 | 同上 | `STILL_SAMPLES`、`STILL_MAX_BAD` | 200 筆（2 秒）、30 筆 |
 | 「靜止」的合成加速度範圍 | `rtl/fall/fall_detect.v` **和** `tools/fall_model.py` | `STILL_LO_SQ`、`STILL_HI_SQ` | 0.8 g～1.2 g（42025～94249） |
-| 姿勢改變的角度門檻 | 同上 | `POSTURE_DOT_MAX` | 46341（約 45 度） |
+| 姿勢改變的角度門檻 | 同上（`guardian_top.v` 覆寫） | `POSTURE_DOT_MAX`；參考方向 `SNAP_PERIOD`、`REF_SKIP`、`NREF` | 模組預設 46341（45°）；`guardian_top` 用 56756（30°），和失重前 1.0～2.5 秒的 6 個參考方向逐一比較（2026-12-10） |
 | 溫度區間的邊界 | `rtl/temp/tmp_zone.v`（或在 `guardian_top.v` 的 `u_tmp_zone` 覆寫） | `T1`～`T4`、`HYST` | 30、34、37.5、38.5 °C，遲滯 0.5 °C |
 | 各溫度區間的顏色與亮度 | 同上 | `COLOR0`～`COLOR4` | 紫、藍、綠、橘、紅 |
 | 多久讀一次溫度 | `rtl/temp/tmp_tmp3_reader.v` | `POLL_CYCLES` | 0.25 秒 |
 | 加速度計量程與取樣率 | `rtl/accel/acl_adxl362_ctrl.v` | `FILTER_CTL_VAL`、`SAMPLE_CYCLES` | ±8 g、100 Hz |
 | 板上 LED 各代表什麼 | `rtl/top/guardian_top.v` | 最下面 `Indicators` 區塊 | 見檔頭註解 |
-| 按鈕與開關的功能 | `rtl/top/guardian_top.v` | `u_button` 接的 `btn_i[0]`；`use_test_data`、`posture_en` | BTN0 使用者鍵、BTN2 成人模式／長按 LCD 重新初始化、BTN3 老人模式／按住 3 秒重置（`RESET_HOLD_CYC`）、SW0 假資料、SW1 低門檻測試模式（`EASY_*` localparam；姿勢檢查 `posture_en` 目前固定 0） |
+| 按鈕與開關的功能 | `rtl/top/guardian_top.v` | `u_button` 接的 `btn_i[0]`；`use_test_data`、`posture_en` | BTN0 使用者鍵、BTN2 成人模式／長按 LCD 重新初始化、BTN3 老人模式／按住 3 秒重置（`RESET_HOLD_CYC`）、SW0 假資料、SW1 低門檻測試模式（`EASY_*` localparam；SW1 在上方時不檢查姿勢，下方時檢查） |
 | 腳位 | `constr/*.xdc` | 各檔 | 見各檔註解 |
 | 假資料的劇本 | `rtl/accel/acl_test_source.v` | `REST_SAMPLES`、`LIE_SAMPLES` 與 always 區塊 | 站 15 秒、失重、撞擊、躺 6 秒 |
 
@@ -64,4 +64,4 @@
 ## 5. 還沒做的部分
 
 - OLED 顯示：等確定用哪一種 OLED 再寫。`ctrl_guardian_fsm` 已經輸出 `state_o`、`ask_left_o`（剩餘秒數）、`alarm_sos_o`，`tmp_zone` 輸出 `zone_o`，OLED 模組接這些訊號就能顯示狀態與倒數。
-- 所有閾值都要用實測資料重新決定（見 `docs/manual/03-fall-experiment-guide.md`）。
+- 成人模式的失重門檻與姿勢檢查已在 2026-12-09、2026-12-10 用實測資料重訂，改動與原因見 `docs/fall/TUNING_LOG.md`。老人模式與撞擊門檻仍是 Excel 估計值（見 `docs/manual/03-fall-experiment-guide.md`）。之後每次改門檻都要在 `docs/fall/TUNING_LOG.md` 加一節。
