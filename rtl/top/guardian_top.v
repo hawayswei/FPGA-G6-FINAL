@@ -125,7 +125,6 @@ module guardian_top (
     end
     wire use_test_data = sw_s2_r[0];
     wire easy_thr      = sw_s2_r[1];
-    wire posture_en    = 1'b0;
 
     // ---- Acceleration source ------------------------------------------------
     wire signed [15:0] sen_x, sen_y, sen_z, tst_x, tst_y, tst_z;
@@ -262,6 +261,15 @@ module guardian_top (
     wire        fall_pulse, mag_valid;
     wire [2:0]  fall_state;
 
+    // Posture check (from recorded trials): after the impact the arm's gravity
+    // direction must have turned >= 30 deg against every reference snapshot
+    // 1.0 .. 2.5 s before the free fall (2026-12-10; was 25 deg against one
+    // snapshot on 2026-12-09). This rejects hard sitting down, jumping and
+    // reaching up, whose free fall + impact can look like a fall.
+    // On in every mode (adult and elderly); off with SW1 (easy hand tests).
+    localparam signed [31:0] POSTURE_DOT_30DEG = 32'sd56756;  // cos(30 deg) * 65536
+    wire posture_en = ~easy_thr;
+
     fall_thresh_lut u_fall_lut (
         .clk_i    (sysclk_i),
         .rst_n_i  (rst_n),
@@ -276,7 +284,9 @@ module guardian_top (
         .band_o   ()
     );
 
-    fall_detect u_fall_detect (
+    fall_detect #(
+        .POSTURE_DOT_MAX (POSTURE_DOT_30DEG)
+    ) u_fall_detect (
         .clk_i          (sysclk_i),
         .rst_n_i        (rst_n),
         .sample_valid_i (accel_valid),

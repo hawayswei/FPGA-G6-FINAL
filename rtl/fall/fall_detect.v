@@ -12,8 +12,17 @@
 //            STILL  : for STILL_SAMPLES count samples whose m is outside
 //                     [STILL_LO_SQ, STILL_HI_SQ] (not resting at about 1 g)
 //            EVAL   : fall if bad samples <= STILL_MAX_BAD, and (only when
-//                     posture_en_i = 1) the gravity direction changed:
-//                     dot(reference before the fall, average now) < POSTURE_DOT_MAX
+//                     posture_en_i = 1) the gravity direction changed against
+//                     EVERY reference snapshot: max over the snapshots of
+//                     dot(snapshot, average now) < POSTURE_DOT_MAX
+//          Reference snapshots (2026-12-10): while IDLE the gravity estimate
+//          is stored every SNAP_PERIOD samples in a shift register of
+//          REF_SKIP + NREF entries; the NREF oldest ones (1.0 .. 2.5 s before
+//          the free fall with the defaults) are compared. Using several
+//          snapshots removes the dependence on when the single snapshot of the
+//          old design happened to be taken, and rejects sitting down, jumping
+//          and reaching up, after which the arm returns close to one of its
+//          earlier directions. Zero snapshots (just after reset) never block.
 //          fall_o is a one-cycle pulse.
 // Units  : 1 g = 256 LSB (GY-521 through acl_gy521), so 1 g^2 = 65536.
 //          Sample rate 100 Hz, so 100 samples = 1 s.
@@ -32,7 +41,9 @@ module fall_detect #(
     parameter [23:0]        STILL_LO_SQ     = 24'd42025,  // (0.8 g)^2 = 205^2
     parameter [23:0]        STILL_HI_SQ     = 24'd94249,  // (1.2 g)^2 = 307^2
     parameter signed [31:0] POSTURE_DOT_MAX = 32'sd46341, // cos(45 deg) * (1 g)^2
-    parameter               REF_PERIOD      = 100,        // samples between gravity snapshots
+    parameter               SNAP_PERIOD     = 25,         // samples between gravity snapshots (0.25 s)
+    parameter               REF_SKIP        = 4,          // newest snapshots not compared (< 1 s)
+    parameter               NREF            = 6,          // snapshots compared (max 15)
     parameter               AVG_SHIFT       = 5           // gravity low-pass: 2^5 samples
 ) (
     input  wire               clk_i,
@@ -93,23 +104,73 @@ module fall_detect #(
     wire signed [23:0] avg_y = acc_y_r >>> AVG_SHIFT;
     wire signed [23:0] avg_z = acc_z_r >>> AVG_SHIFT;
 
-    // Snapshots of the gravity estimate taken while idle
-    reg signed [15:0] ref_new_x_r = 16'sd0, ref_new_y_r = 16'sd0, ref_new_z_r = 16'sd0;
-    reg signed [15:0] ref_old_x_r = 16'sd0, ref_old_y_r = 16'sd0, ref_old_z_r = 16'sd0;
-    reg signed [15:0] ref_x_r     = 16'sd0, ref_y_r     = 16'sd0, ref_z_r     = 16'sd0;
-
-    // Dot product of the held reference and the current estimate (registered;
-    // it is stable long before the next sample uses it)
     wire signed [15:0] avg_x16 = avg_x[15:0];
     wire signed [15:0] avg_y16 = avg_y[15:0];
     wire signed [15:0] avg_z16 = avg_z[15:0];
+
+    // Snapshots of the gravity estimate taken while idle, index 0 = newest
+    localparam NSNAP = REF_SKIP + NREF;
+    reg signed [15:0] snap_x_r [0:NSNAP-1];
+    reg signed [15:0] snap_y_r [0:NSNAP-1];
+    reg signed [15:0] snap_z_r [0:NSNAP-1];
+    integer k, j;
+    initial begin
+        for (k = 0; k < NSNAP; k = k + 1) begin
+            snap_x_r[k] = 16'sd0; snap_y_r[k] = 16'sd0; snap_z_r[k] = 16'sd0;
+        end
+    end
+
+    // Largest dot product of the current estimate and the compared snapshots.
+    // After every sample (mag_valid_o) the NREF snapshots are scanned one per
+    // clock through a 4-stage pipeline: select, multiply, sum, running max.
+    // max_dot_r is ready NREF + 4 clocks after the sample, long before the
+    // next sample (1.25 million clocks later) uses it.
+    reg [3:0]         scan_idx_r = 4'd0;
+    reg               scan_run_r = 1'b0;
+    reg signed [15:0] sel_x_r = 16'sd0, sel_y_r = 16'sd0, sel_z_r = 16'sd0;
+    reg               s0_v_r = 1'b0, s0_first_r = 1'b0, s0_last_r = 1'b0;
+    reg               s1_v_r = 1'b0, s1_first_r = 1'b0, s1_last_r = 1'b0;
+    reg               s2_v_r = 1'b0, s2_first_r = 1'b0, s2_last_r = 1'b0;
     reg signed [31:0] dx_r = 32'sd0, dy_r = 32'sd0, dz_r = 32'sd0;
-    reg signed [47:0] dot_r = 48'sd0;
+    reg signed [47:0] dot_r     = 48'sd0;
+    reg signed [47:0] run_max_r = 48'sd0;
+    reg signed [47:0] max_dot_r = 48'sd0;
+    wire signed [47:0] new_max = (s2_first_r || dot_r > run_max_r) ? dot_r : run_max_r;
+
     always @(posedge clk_i) begin
-        dx_r  <= ref_x_r * avg_x16;
-        dy_r  <= ref_y_r * avg_y16;
-        dz_r  <= ref_z_r * avg_z16;
-        dot_r <= dx_r + dy_r + dz_r;
+        if (!rst_n_i) begin
+            scan_run_r <= 1'b0;
+            scan_idx_r <= 4'd0;
+        end else if (mag_valid_o) begin
+            scan_run_r <= 1'b1;              // the low-pass and snapshots update now
+            scan_idx_r <= 4'd0;
+        end else if (scan_run_r) begin
+            if (scan_idx_r == NREF - 1) scan_run_r <= 1'b0;
+            else                        scan_idx_r <= scan_idx_r + 4'd1;
+        end
+    end
+
+    always @(posedge clk_i) begin
+        // stage 0: select a snapshot
+        s0_v_r     <= scan_run_r;
+        s0_first_r <= (scan_idx_r == 4'd0);
+        s0_last_r  <= (scan_idx_r == NREF - 1);
+        sel_x_r    <= snap_x_r[REF_SKIP + scan_idx_r];
+        sel_y_r    <= snap_y_r[REF_SKIP + scan_idx_r];
+        sel_z_r    <= snap_z_r[REF_SKIP + scan_idx_r];
+        // stage 1: products
+        s1_v_r <= s0_v_r; s1_first_r <= s0_first_r; s1_last_r <= s0_last_r;
+        dx_r   <= sel_x_r * avg_x16;
+        dy_r   <= sel_y_r * avg_y16;
+        dz_r   <= sel_z_r * avg_z16;
+        // stage 2: sum
+        s2_v_r <= s1_v_r; s2_first_r <= s1_first_r; s2_last_r <= s1_last_r;
+        dot_r  <= dx_r + dy_r + dz_r;
+        // stage 3: running maximum
+        if (s2_v_r) begin
+            run_max_r <= new_max;
+            if (s2_last_r) max_dot_r <= new_max;
+        end
     end
 
     // ---- Stage 2: detector FSM, one step per sample -------------------------
@@ -117,7 +178,7 @@ module fall_detect #(
     reg [7:0]  win_cnt_r  = 8'd0;
     reg [15:0] cnt_r      = 16'd0;
     reg [15:0] bad_cnt_r  = 16'd0;
-    reg [15:0] ref_cnt_r  = 16'd0;
+    reg [15:0] snap_cnt_r = 16'd0;
 
     wire low_m   = (mag_sq_o < lft_sq_i);
     wire high_m  = (mag_sq_o > uft_sq_i);
@@ -131,11 +192,11 @@ module fall_detect #(
             win_cnt_r <= 8'd0;
             cnt_r     <= 16'd0;
             bad_cnt_r <= 16'd0;
-            ref_cnt_r <= 16'd0;
+            snap_cnt_r <= 16'd0;
             acc_x_r <= 24'sd0; acc_y_r <= 24'sd0; acc_z_r <= 24'sd0;
-            ref_new_x_r <= 16'sd0; ref_new_y_r <= 16'sd0; ref_new_z_r <= 16'sd0;
-            ref_old_x_r <= 16'sd0; ref_old_y_r <= 16'sd0; ref_old_z_r <= 16'sd0;
-            ref_x_r     <= 16'sd0; ref_y_r     <= 16'sd0; ref_z_r     <= 16'sd0;
+            for (j = 0; j < NSNAP; j = j + 1) begin
+                snap_x_r[j] <= 16'sd0; snap_y_r[j] <= 16'sd0; snap_z_r[j] <= 16'sd0;
+            end
         end else begin
             fall_o <= 1'b0;
             if (mag_valid_o) begin
@@ -146,13 +207,17 @@ module fall_detect #(
 
                 case (state_o)
                     ST_IDLE: begin
-                        // periodic gravity snapshots; the older one is 1..2 periods old
-                        if (ref_cnt_r == REF_PERIOD - 1) begin
-                            ref_cnt_r   <= 16'd0;
-                            ref_old_x_r <= ref_new_x_r; ref_old_y_r <= ref_new_y_r; ref_old_z_r <= ref_new_z_r;
-                            ref_new_x_r <= avg_x16;     ref_new_y_r <= avg_y16;     ref_new_z_r <= avg_z16;
+                        // periodic gravity snapshots into the shift register
+                        if (snap_cnt_r == SNAP_PERIOD - 1) begin
+                            snap_cnt_r  <= 16'd0;
+                            snap_x_r[0] <= avg_x16; snap_y_r[0] <= avg_y16; snap_z_r[0] <= avg_z16;
+                            for (j = 1; j < NSNAP; j = j + 1) begin
+                                snap_x_r[j] <= snap_x_r[j-1];
+                                snap_y_r[j] <= snap_y_r[j-1];
+                                snap_z_r[j] <= snap_z_r[j-1];
+                            end
                         end else begin
-                            ref_cnt_r <= ref_cnt_r + 16'd1;
+                            snap_cnt_r <= snap_cnt_r + 16'd1;
                         end
 
                         if (low_m) begin
@@ -160,7 +225,6 @@ module fall_detect #(
                                 state_o   <= ST_ARMED;
                                 win_cnt_r <= window_i;
                                 ff_cnt_r  <= 8'd0;
-                                ref_x_r   <= ref_old_x_r; ref_y_r <= ref_old_y_r; ref_z_r <= ref_old_z_r;
                             end else begin
                                 ff_cnt_r <= ff_cnt_r + 8'd1;
                             end
@@ -201,10 +265,10 @@ module fall_detect #(
 
                     ST_EVAL: begin
                         if (bad_cnt_r <= STILL_MAX_BAD &&
-                            (!posture_en_i || dot_r < POSTURE_DOT_MAX))
+                            (!posture_en_i || max_dot_r < POSTURE_DOT_MAX))
                             fall_o <= 1'b1;
-                        state_o   <= ST_IDLE;
-                        ref_cnt_r <= 16'd0;
+                        state_o    <= ST_IDLE;
+                        snap_cnt_r <= 16'd0;
                     end
 
                     default: state_o <= ST_IDLE;
