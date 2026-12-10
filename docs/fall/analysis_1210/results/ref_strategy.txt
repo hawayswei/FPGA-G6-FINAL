@@ -1,0 +1,24 @@
+posture limit: expected misses / false alarms (falls 15, ADL 23)
+fixed P=1 D=50           20:4.0/2.0  22:4.0/2.0  24:4.0/2.0  25:4.0/2.0  28:5.0/2.0  30:5.0/2.0   adl-max 95.1 (adl_reach_P_01)  falls-low fall_front_B_02 20.0, fall_left_C_01 26.3, fall_left_P_01 42.1
+fixed P=1 D=100          20:4.0/2.0  22:4.0/2.0  24:4.0/2.0  25:5.0/2.0  28:5.0/2.0  30:5.0/2.0   adl-max 58.5 (adl_reach_P_01)  falls-low fall_front_B_02 18.9, fall_left_C_01 24.9, fall_front_P_02 38.2
+fixed P=1 D=150          20:4.0/3.0  22:4.0/1.0  24:4.0/1.0  25:5.0/1.0  28:5.0/0.0  30:5.0/0.0   adl-max 27.5 (adl_sit_B_01)  falls-low fall_front_B_02 19.5, fall_left_C_01 24.6, fall_front_P_02 37.2
+fixed P=1 D=200          20:4.0/2.0  22:4.0/2.0  24:5.0/1.0  25:5.0/1.0  28:5.0/1.0  30:5.0/1.0   adl-max 34.8 (adl_jump_P_01)  falls-low fall_front_B_02 19.5, fall_left_C_01 23.9, fall_front_P_02 38.3
+fixed P=1 D=250          20:5.0/3.0  22:5.0/2.0  24:6.0/1.0  25:6.0/1.0  28:6.0/1.0  30:6.0/1.0   adl-max 76.2 (adl_jump_P_01)  falls-low fall_front_B_02 19.3, fall_left_C_01 23.8, fall_front_P_02 52.1
+fixed P=25 D=50          20:4.0/2.0  22:4.0/2.0  24:4.0/2.0  25:4.2/2.0  28:5.0/2.0  30:5.0/2.0   adl-max 94.3 (adl_reach_P_01)  falls-low fall_front_B_02 19.4, fall_left_C_01 24.0, fall_front_P_02 40.7
+fixed P=25 D=100         20:4.0/2.0  22:4.0/2.0  24:4.0/2.0  25:5.0/2.0  28:5.0/2.0  30:5.0/2.0   adl-max 56.1 (adl_reach_P_01)  falls-low fall_front_B_02 18.9, fall_left_C_01 24.5, fall_front_P_02 35.3
+fixed P=25 D=150         20:4.0/4.0  22:4.0/1.4  24:4.1/1.2  25:5.0/1.0  28:5.0/0.0  30:5.0/0.0   adl-max 27.5 (adl_sit_B_01)  falls-low fall_front_B_02 19.4, fall_left_C_01 23.8, fall_front_P_02 36.7
+fixed P=25 D=200         20:4.0/3.0  22:4.0/2.0  24:4.1/1.0  25:5.0/1.0  28:5.0/1.0  30:5.0/1.0   adl-max 49.4 (adl_jump_P_01)  falls-low fall_front_B_02 18.8, fall_left_C_01 23.9, fall_front_P_02 38.2
+fixed P=25 D=250         20:5.0/1.8  22:5.0/1.4  24:5.2/0.6  25:6.0/0.4  28:6.0/0.4  30:6.0/0.4   adl-max 90.0 (adl_jump_P_01)  falls-low fall_front_B_02 19.3, fall_left_C_01 23.8, fall_front_P_02 53.1
+fixed P=50 D=50          20:4.0/2.0  22:4.0/2.0  24:4.1/2.0  25:4.7/2.0  28:5.0/2.0  30:5.0/2.0   adl-max 93.3 (adl_reach_P_01)  falls-low fall_front_B_02 18.9, fall_left_C_01 23.9, fall_front_P_02 38.3
+fixed P=50 D=100         20:4.0/2.1  22:4.0/2.0  24:4.0/1.9  25:5.0/1.9  28:5.0/1.6  30:5.0/1.1   adl-max 54.1 (adl_reach_P_01)  falls-low fall_front_B_02 18.9, fall_left_C_01 24.2, fall_front_P_02 35.1
+fixed P=50 D=150         20:4.0/3.6  22:4.0/1.7  24:4.6/1.1  25:5.0/0.9  28:5.0/0.2  30:5.0/0.2   adl-max 32.7 (adl_jump_P_01)  falls-low fall_front_B_02 19.5, fall_left_C_01 23.8, fall_front_P_02 36.7
+fixed P=50 D=200         20:4.1/2.9  22:4.1/2.0  24:4.4/1.0  25:5.1/1.0  28:5.1/1.0  30:5.1/1.0   adl-max 69.9 (adl_jump_P_01)  falls-low fall_front_B_02 18.7, fall_left_C_01 23.7, fall_front_P_02 38.8
+fixed P=50 D=250         20:5.1/1.9  22:5.3/1.3  24:5.6/0.6  25:6.1/0.3  28:6.1/0.3  30:6.1/0.3   adl-max 90.0 (adl_jump_P_01)  falls-low fall_front_B_02 18.7, fall_left_C_01 21.1, fall_right_B_01 53.6
+multi P=25 50..200       20:4.0/1.0  22:4.0/1.0  24:4.9/0.2  25:5.0/0.0  28:5.0/0.0  30:5.0/0.0   adl-max 24.6 (adl_sit_B_01)  falls-low fall_front_B_02 18.8, fall_left_C_01 23.8, fall_front_P_02 35.2
+multi P=25 50..250       20:4.0/1.0  22:4.0/1.0  24:5.0/0.0  25:5.0/0.0  28:5.0/0.0  30:5.0/0.0   adl-max 23.6 (adl_sit_B_01)  falls-low fall_front_B_02 18.7, fall_left_C_01 23.7, fall_front_P_02 35.2
+multi P=25 100..200      20:4.0/1.0  22:4.0/1.0  24:4.9/0.2  25:5.0/0.0  28:5.0/0.0  30:5.0/0.0   adl-max 24.6 (adl_sit_B_01)  falls-low fall_front_B_02 18.9, fall_left_C_01 23.8, fall_front_P_02 35.2
+multi P=25 100..250      20:4.0/1.0  22:4.0/1.0  24:5.0/0.0  25:5.0/0.0  28:5.0/0.0  30:5.0/0.0   adl-max 23.6 (adl_sit_B_01)  falls-low fall_front_B_02 18.7, fall_left_C_01 23.7, fall_front_P_02 35.2
+multi P=25 100..300      20:4.0/1.0  22:4.4/1.0  24:5.0/0.0  25:5.0/0.0  28:5.0/0.0  30:5.0/0.0   adl-max 23.6 (adl_sit_B_01)  falls-low fall_front_B_02 18.7, fall_left_C_01 20.7, fall_front_P_02 35.2
+multi P=25 150..300      20:4.0/2.1  22:4.4/1.4  24:5.0/0.2  25:5.0/0.1  28:5.0/0.0  30:5.0/0.0   adl-max 25.2 (adl_jump_P_01)  falls-low fall_front_B_02 18.7, fall_left_C_01 20.7, fall_front_P_02 36.7
+wrote docs/fall/analysis_1210/results/ref_strategy.csv
+(fall_back_P_01 has only 0.65 s before the impact: no snapshots, so the multi prototype cannot judge it; the hardware treats empty snapshots as 0 and passes it)
