@@ -48,11 +48,11 @@ module tb_fall_thresh_lut;
     function integer uft_cg_tab(input integer band, input integer mode);
         begin
             case (band * 3 + mode)
-                0: uft_cg_tab = 220;  1: uft_cg_tab = 265;  2: uft_cg_tab = 320;
-                3: uft_cg_tab = 230;  4: uft_cg_tab = 275;  5: uft_cg_tab = 335;
-                6: uft_cg_tab = 240;  7: uft_cg_tab = 290;  8: uft_cg_tab = 350;
-                9: uft_cg_tab = 250; 10: uft_cg_tab = 300; 11: uft_cg_tab = 365;
-               12: uft_cg_tab = 260; 13: uft_cg_tab = 315; 14: uft_cg_tab = 380;
+                0: uft_cg_tab = 220;  1: uft_cg_tab = 180;  2: uft_cg_tab = 320;
+                3: uft_cg_tab = 230;  4: uft_cg_tab = 180;  5: uft_cg_tab = 335;
+                6: uft_cg_tab = 240;  7: uft_cg_tab = 180;  8: uft_cg_tab = 350;
+                9: uft_cg_tab = 250; 10: uft_cg_tab = 180; 11: uft_cg_tab = 365;
+               12: uft_cg_tab = 260; 13: uft_cg_tab = 180; 14: uft_cg_tab = 380;
                default: uft_cg_tab = -1;
             endcase
         end
@@ -97,7 +97,7 @@ module tb_fall_thresh_lut;
         repeat (3) @(posedge clk_i);
         #1;
         check("reset lft_sq", lft_sq_o, 32041);
-        check("reset uft_sq", uft_sq_o, 589824);
+        check("reset uft_sq", uft_sq_o, 212521);
         check("reset ff_min", ff_min_o, 5);
         check("reset window", window_o, 53);
         check("reset band",   band_o,   3);
