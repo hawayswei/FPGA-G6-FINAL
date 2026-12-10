@@ -7,6 +7,9 @@
 資料：`data/trials/` 的 38 筆有效實測（跌倒 15、日常 23；受測者 P 150 cm、B 185 cm、C 167 cm），
 備註在 `data/trials/heights.txt`。排除 `static_*`、`fall_front_P_01`、`adl_sit_P_01/02`。
 
+> 注意：`results/` 是 12/10 決定多參考設計時的快照，成人撞擊門檻還是依身高查表（2.65～3.15 g）。
+> 同日稍後成人 UFT 改成 1.80 g（TUNING_LOG「2026-12-10（二）」），重跑 `posture_report.py` 會得到 12/15、0/23。
+
 ## 名詞
 
 | 名詞 | 意思 |
