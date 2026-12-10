@@ -361,6 +361,8 @@ hw 角＝硬體看到的角度 acos(dot/65536)；幾何角＝真正夾角 acos(d
     python tools/gen_fall_vectors.py                                                 # 測試向量
     # xsim：tb_fall_detect（run 2ms）、tb_fall_thresh_lut
 
+12/10 的全部分析程式與輸出（CSV，Excel 可開）：`docs/fall/analysis_1210/`（說明見該資料夾的 README）。
+
 錄製（Vivado Tcl，板子已燒錄並開啟 hw_ila_1，JTAG 3 MHz）：見 `TUNING_LOG.md` 第 6 節與
 `scripts/capture.tcl`（待改成同樣做法）。
 
