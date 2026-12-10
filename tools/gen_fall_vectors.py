@@ -56,6 +56,12 @@ def scenarios():
     yield "impact too late after free fall", 0, rest(300) + free_fall(30) + rest(120) + impact() + rest(450), 0
     yield "fall then keeps moving (got up, walking)", 0, rest(300) + free_fall(30) + impact() + shaking(450), 0
     yield "free fall too short", 0, rest(300) + free_fall(3) + impact() + rest(450), 0
+    # 2026-12-10 multi-reference posture check: the arm is held in another
+    # direction for 1.5 s before the fall and returns to the older direction
+    # afterwards (like sitting down or reaching up): an older snapshot matches
+    tilted = (181, 0, 181)   # 45 deg between z and x
+    yield "posture back to an older direction, check on", 1, rest(300) + rest(150, tilted) + free_fall(30) + impact() + rest(450), 0
+    yield "posture new against all snapshots, check on", 1, rest(300) + rest(150, tilted) + free_fall(30) + impact() + rest(450, lying), 1
 
 
 def main():

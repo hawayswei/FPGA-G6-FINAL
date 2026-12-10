@@ -38,7 +38,7 @@ def runs_below(mag, lo, hi, th):
 
 
 def replay(samples, params, posture=False):
-    """posture=True: posture check as in guardian_top (25 deg)."""
+    """posture=True: posture check as in guardian_top (30 deg, multi-reference)."""
     lft_sq, ff_min, uft_sq, window = params
     hits = fm.run(samples, lft_sq=lft_sq, uft_sq=uft_sq, window=window,
                   ff_min_samples=ff_min, posture_en=posture,
@@ -59,7 +59,7 @@ def main():
     post = fm.top_posture_en(MODES[a.mode])
     print("table %s %d cm: free fall < %.2f g for >= %d ms, impact > %.2f g within %d ms, posture check %s"
           % (a.mode, a.height, math.sqrt(lft) / 256, ffm * 10, math.sqrt(uft) / 256, win * 10,
-             "25 deg" if post else "off"))
+             "30 deg multi-ref" if post else "off"))
     cand = None
     if a.cand:
         lg, fmn, ug, w = a.cand.split(",")
