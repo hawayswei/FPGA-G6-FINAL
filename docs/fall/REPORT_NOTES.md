@@ -353,6 +353,8 @@ hw 角＝硬體看到的角度 acos(dot/65536)；幾何角＝真正夾角 acos(d
 
 ---
 
+- 撞擊門檻固定 1.8 g 可把跌倒提高到 12/15、日常仍 0/23，但失去依身高個人化，資料只有 1 筆支持（TUNING_LOG 12/10 第 6b 節）。
+
 ## 12. 重現指令（repo 根目錄）
 
     python tools/posture_report.py --csv data/trials/_report/posture_report.csv   # 第 6 節表格
