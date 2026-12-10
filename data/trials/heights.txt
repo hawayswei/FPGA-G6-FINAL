@@ -1,0 +1,42 @@
+fall_front_P_01.csv,150,INVALID no fall performed
+fall_front_P_02.csv,150
+fall_back_P_01.csv,150,pre-impact truncated (peak at 0.65 s)
+fall_back_P_02.csv,150
+fall_left_P_01.csv,150
+fall_right_P_01.csv,150
+adl_walk_P_01.csv,150
+adl_sit_P_01.csv,150,hard sit; board showed ARE YOU OK (false alarm); ILA stopped early 0.65 s after impact
+adl_sit_P_02.csv,150,hard sit; ILA stopped early; board showed ARE YOU OK (false alarm)
+adl_sit_P_03.csv,150,hard sit (cap2 polling)
+adl_stand_P_01.csv,150
+adl_lie_P_01.csv,150
+adl_jump_P_01.csv,150
+adl_sit_P_04.csv,150,hard sit (cap3, JTAG 3 MHz)
+adl_sit_P_05.csv,150,hard sit (cap3, JTAG 3 MHz)
+fall_front_B_01.csv,185,soft front fall (2.04 g, 6 deg) - missed by all
+fall_front_B_02.csv,185
+fall_back_B_01.csv,185
+fall_left_B_01.csv,185
+fall_right_B_01.csv,185
+adl_walk_B_01.csv,185
+adl_sit_B_01.csv,185,hard sit
+adl_sit_B_02.csv,185,hard sit
+adl_stand_B_01.csv,185
+adl_lie_B_01.csv,185
+adl_jump_B_01.csv,185
+static_C_00.csv,167
+fall_front_C_01.csv,167,board triggered (flag at 10.66 s)
+fall_back_C_01.csv,167,soft back fall (impact 2.30 g < 2.90 g) - board and table missed
+fall_back_C_02.csv,167,board triggered (flag 11.38 s); an earlier attempt was lost (JTAG dropped on impact) but LCD showed ARE YOU OK
+fall_left_C_01.csv,167,missed by posture check only (8.60 g impact, 290 ms < 0.7 g; HW angle 24.5 deg vs 25 deg limit)
+fall_right_C_01.csv,167,board triggered (flag 11.19 s); impact only 3.50 g
+adl_walk_C_01.csv,167,no trigger; walk dips to 0.43 g, longest < 0.7 g = 70 ms (arms free fall), max 2.08 g
+adl_sit_C_01.csv,167,hard sit (11.02 g, 240 ms < 0.7 g); blocked by posture (HW 12.6 deg)
+adl_sit_C_02.csv,167,hard sit (4.95 g, 210 ms < 0.7 g); blocked by posture (HW 18.4 deg)
+adl_stand_C_01.csv,167,no trigger (max 1.69 g)
+adl_lie_C_01.csv,167,no trigger (max 2.06 g, posture 80 deg)
+adl_jump_C_01.csv,167,jump (6.11 g, 340 ms < 0.7 g); blocked by posture (HW 13.7 deg) and stillness (bad 14)
+adl_reach_C_01.csv,167,reach up to own head height (new ADL); no trigger, min 0.84 g, max 1.25 g, arm turns 77 deg
+adl_reach_C_02.csv,167,reach up (faster); no trigger; < 0.7 g 60 ms (arms), max 2.29 g < 2.90 g
+adl_reach_P_01.csv,150,reach up to head height; jerky: 3.91 g, 140 ms < 0.7 g; board reached EVAL but no flag; replay FALL in 43 of 100 ref-update phases (HW angle 17-57 deg) -> possible false alarm
+adl_reach_B_01.csv,185,reach up to head height; armed twice (150 ms < 0.7 g) but max 1.86 g < 3.15 g; no trigger in all 100 phases

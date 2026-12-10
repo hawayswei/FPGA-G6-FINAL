@@ -37,10 +37,12 @@ def runs_below(mag, lo, hi, th):
     return best * 10
 
 
-def replay(samples, params):
+def replay(samples, params, posture=False):
+    """posture=True: posture check as in guardian_top (30 deg, multi-reference)."""
     lft_sq, ff_min, uft_sq, window = params
     hits = fm.run(samples, lft_sq=lft_sq, uft_sq=uft_sq, window=window,
-                  ff_min_samples=ff_min)
+                  ff_min_samples=ff_min, posture_en=posture,
+                  posture_dot_max=fm.TOP_POSTURE_DOT_MAX)
     return "FALL" if hits else "-"
 
 
@@ -54,8 +56,10 @@ def main():
 
     lft, uft, ffm, win = fm.param_lut(MODES[a.mode], a.height)
     table = (lft, ffm, uft, win)
-    print("table %s %d cm: free fall < %.2f g for >= %d ms, impact > %.2f g within %d ms"
-          % (a.mode, a.height, math.sqrt(lft) / 256, ffm * 10, math.sqrt(uft) / 256, win * 10))
+    post = fm.top_posture_en(MODES[a.mode])
+    print("table %s %d cm: free fall < %.2f g for >= %d ms, impact > %.2f g within %d ms, posture check %s"
+          % (a.mode, a.height, math.sqrt(lft) / 256, ffm * 10, math.sqrt(uft) / 256, win * 10,
+             "30 deg multi-ref" if post else "off"))
     cand = None
     if a.cand:
         lg, fmn, ug, w = a.cand.split(",")
@@ -77,7 +81,7 @@ def main():
         r = [runs_below(mag, lo, ip + 1, t) for t in (0.6, 0.7, 0.8, 0.9)]
         print("%-28s %5.2f %5.2f | %4d %4d %4d %4d | %5s %5s %5s"
               % (os.path.basename(f)[:28], mag[ip], mn, r[0], r[1], r[2], r[3],
-                 replay(s, table), replay(s, EASY), replay(s, cand) if cand else ""))
+                 replay(s, table, post), replay(s, EASY), replay(s, cand, post) if cand else ""))
     print("runs = longest time below the threshold in the second before the peak (ms)")
 
 
