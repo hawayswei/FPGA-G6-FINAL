@@ -16,7 +16,7 @@
 | 哪個事件送哪則訊息 | `rtl/top/guardian_top.v` | `u_bt_msg` 的 `.req_i` | 見第 2 節 |
 | 手機指令的字母 | `rtl/bluetooth/bt_cmd_parser.v` | `CH_ADULT` 等 localparam | A、E、S、H、?（查詢設定） |
 | 身高可接受範圍與預設 | `rtl/bluetooth/bt_cmd_parser.v` | `HEIGHT_MIN`、`HEIGHT_MAX`、`HEIGHT_DEFAULT` | 100～220，預設 170 |
-| 各模式的失重／撞擊閾值（5 身高區間 × 3 模式） | `rtl/fall/fall_thresh_lut.v` **和** `tools/fall_model.py` 的 `LFT_CG`、`UFT_CG` | case 表 | 成人：0.70 g／1.80 g（2026-12-10 起所有身高）；全表見 `docs/fall/ArmGuardian_Fall_Detection_LUT.xlsx` |
+| 各模式的失重／撞擊閾值（5 身高區間 × 3 模式） | `rtl/fall/fall_thresh_lut.v` **和** `tools/fall_model.py` 的 `LFT_CG`、`UFT_CG` | case 表 | 2026-12-13 起成人 0.70 g／1.60～1.80 g、老人 0.75 g／1.45～1.65 g（依身高），時間窗也分模式；全表見 `docs/fall/ArmGuardian_Fall_Detection_LUT_2x5_interp.xlsx` |
 | 身高對應的時間窗 | 同上，`WINDOW` | `HEIGHT_B1`～`HEIGHT_B4`、`window` | 450～560 ms（150/160/170/180 cm 分區） |
 | 失重要持續多久才算 | 同上，`FF_MIN` | `ff_min` | 依模式與身高 50～120 ms；成人 170 cm 為 90 ms |
 | 撞擊後等多久才開始看靜止 | 同上 | `SETTLE_SAMPLES` | 100 筆（1 秒） |

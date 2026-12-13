@@ -56,3 +56,10 @@
 - 驗證：tb_fall_detect PASS（11193 筆，另用實測資料向量也 PASS）、tb_fall_thresh_lut PASS；build PASS WNS +1.008 ns、0 critical warning（final_bits/guardian_multiref_1210.bit）；**尚未上板**（板子拔線）
 - 沒做完 / 下一步：12/14 上午燒 guardian_multiref_1210.bit 上板確認，有問題退回 guardian_merged_1209.bit；scripts/capture.tcl 改成 JTAG 3 MHz、錄製中不讀板子；姿勢角門檻會隨感測器 g 值誤差漂移（已知限制，換感測器要重測）
 - 給其他人的訊息或問題：正式模式下姿勢判斷改了：跌倒後手臂方向要和跌倒前 1～2.5 秒內的方向都差 30° 以上；展示請用 SW1。Pull 後在 Vivado 重跑 scripts/create_project.tcl
+
+## 2026-12-13  李緒威 / Claude Code
+- 做了什麼：成人、老人模式改用 2×5 身高內插查表（docs/fall/ArmGuardian_Fall_Detection_LUT_2x5_interp.xlsx，使用者決定照表原樣採用）；時間窗改成依模式與身高查表；老人 LFT 0.75 g。重放：成人 12/15、0/23（不變）；老人 12/15、3/23（躺下、用力坐下、舉手放物）。詳見 docs/fall/TUNING_LOG.md 2026-12-13
+- 改了哪些檔：rtl/fall/fall_thresh_lut.v、tools/fall_model.py、sim/fall/tb_fall_thresh_lut.v、docs/fall/TUNING_LOG.md、docs/fall/README.md、docs/TUNING.md、docs/fall/ArmGuardian_Fall_Detection_LUT_2x5_interp.xlsx（新）
+- 驗證：tb_fall_thresh_lut 7173 checks 0 errors；tb_fall_detect PASS（11193 筆、4 次跌倒）；build PASS WNS +0.976 ns、0 critical warning（final_bits/guardian_lut2x5_1213.bit）；**尚未上板**
+- 沒做完 / 下一步：12/14 上板，老人模式加測躺下、坐下、伸手、走路；誤報太多可改備案（老人 LFT 0.70、ff_min 與時間窗同成人、只保留低 UFT：12/15、0/23）
+- 給其他人的訊息或問題：手機 ? 查詢在成人 170 cm 會回 U1.75 W053；老人模式現在比成人敏感，展場坐下或躺下可能觸發詢問，按 BTN0 取消即可
