@@ -35,13 +35,14 @@ def g_to_sq(g):
 
 # Same table as rtl/fall/fall_thresh_lut.v (docs/fall/ArmGuardian_Fall_Detection_LUT.xlsx).
 # Height bands: <150, 150-159, 160-169, 170-179, >=180 cm.
-LFT_CG = {MODE_ELDERLY: 70, MODE_ADULT: 70, MODE_SPORT: 50}   # adult 60 -> 70 on 2026-12-09
+LFT_CG = {MODE_ELDERLY: 75, MODE_ADULT: 70, MODE_SPORT: 50}   # elderly 70 -> 75 on 2026-12-13
+# 2026-12-13: adult and elderly from the 2 x 5 height-interpolated spreadsheet
+# (docs/fall/ArmGuardian_Fall_Detection_LUT_2x5_interp.xlsx); sport = old estimates.
 UFT_CG = {  # per band: (elderly, adult, sport), 0.01 g
-    0: (220, 180, 320), 1: (230, 180, 335), 2: (240, 180, 350),
-    3: (250, 180, 365), 4: (260, 180, 380)}
-# adult UFT 1.80 g in every band since 2026-12-10 (was 265/275/290/300/315)
-FF_MIN = {  # per band: (elderly, adult, sport), samples; adult = 5 since 2026-12-09
-    0: (5, 5, 9), 1: (6, 5, 10), 2: (6, 5, 10), 3: (7, 5, 11), 4: (8, 5, 12)}
+    0: (145, 160, 320), 1: (150, 165, 335), 2: (155, 170, 350),
+    3: (160, 175, 365), 4: (165, 180, 380)}
+FF_MIN = {  # per band: (elderly, adult, sport), samples
+    0: (3, 4, 9), 1: (3, 4, 10), 2: (4, 5, 10), 3: (4, 5, 11), 4: (5, 6, 12)}
 # guardian_top overrides fall_detect POSTURE_DOT_MAX with this value
 # and enables the posture check in every mode unless SW1 (easy thresholds)
 # is on. 2026-12-09: cos 25 deg (59396), one reference snapshot.
@@ -55,7 +56,8 @@ def top_posture_en(mode, easy=False):
     return not easy
 
 
-WINDOW = {0: 45, 1: 48, 2: 50, 3: 53, 4: 56}   # samples, per band
+WINDOW = {  # per band: (elderly, adult, sport), samples; per mode since 2026-12-13
+    0: (51, 45, 45), 1: (54, 48, 48), 2: (56, 50, 50), 3: (59, 53, 53), 4: (62, 56, 56)}
 _COL = {MODE_ELDERLY: 0, MODE_ADULT: 1, MODE_SPORT: 2}
 
 
@@ -73,7 +75,7 @@ def param_lut(mode, height_cm):
         mode = MODE_ADULT
     band, col = height_band(height_cm), _COL[mode]
     return (cg_to_sq(LFT_CG[mode]), cg_to_sq(UFT_CG[band][col]),
-            FF_MIN[band][col], WINDOW[band])
+            FF_MIN[band][col], WINDOW[band][col])
 
 
 def mag_sq(x, y, z):
